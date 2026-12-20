@@ -187,6 +187,13 @@ export function fox(gray) {
     legs[1].rotation.x = -walk * 0.75
     arms[0].rotation.x = held ? -1 : -walk * 0.54
     arms[1].rotation.x = held ? -1 : p.hit > 0 ? -p.hit * 5 : walk * 0.54
+    for (const [i, arm] of arms.entries()) {
+      arm.rotation.z = p.glide ? (i ? 1 : -1) * 3.02 : 0
+      if (p.glide) {
+        arm.rotation.x = 0
+        legs[i].rotation.x = 0.64 + 0.17 * Math.sin(clock * 3 + i * 2)
+      }
+    }
   }
   return root
 }

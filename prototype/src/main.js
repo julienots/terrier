@@ -1,9 +1,14 @@
+import { journal, bellText, tip, atlas } from './journal.js'
 import { makeView } from './view.js'
 import { icon } from './icons.js'
-import { createGame, tick, idle, act, unplug, notify } from './game.js'
+import { createGame, tick, idle, act, unplug, notify, restoreGame } from './game.js'
 import {
   sites,
-  home,
+  quest,
+  maxHealth,
+  totalWaves,
+  valves,
+  springs,
   door,
   nearest,
   clamp,
@@ -50,14 +55,12 @@ let sound = true,
   audio,
   lastPhase = -1,
   guide = null,
+  tracking = false,
   helpEnd = 0
 function saved() {
   try {
     const data = JSON.parse(localStorage.getItem(saveKey))
-    if (data?.version === 1 && data.players?.length === 2) {
-      unplug(data)
-      return data
-    }
+    return restoreGame(data)
   } catch {}
 }
 function save() {
@@ -184,6 +187,8 @@ function enter() {
   connecting = false
   close()
   playing = true
+  tracking = game.valves.some(Boolean)
+  if (game.boss) focusOn(game.boss)
   $('#face').style.color = id ? '#abbbc5' : '#f18a35'
   label('#name', id ? 'Brume' : 'Sureau')
   started = performance.now()
@@ -223,15 +228,18 @@ function controls() {
     'Commandes',
     `<p>Déplace-toi avec le joystick ou les touches ZQSD, WASD ou les flèches. Fais glisser le décor pour tourner la caméra.</p>
  <p><b>E</b> pour utiliser le bouton doré, <b>Espace</b> pour sauter, <b>F</b> pour frapper ou tirer une graine à distance et <b>Maj</b> pour esquiver.</p>
- <p><b>M</b> ouvre la carte. Touche l’objectif pour réorienter la vue. Approche de la porte turquoise pour construire et faire tomber la nuit. Trouve les sept notes pour doubler tes dégâts au contact.</p>` +
+ <p><b>J</b> ouvre le carnet de quête et <b>M</b> la carte. Touche l’objectif pour réorienter la vue. Approche de la porte turquoise pour construire et faire tomber la nuit. Trouve les sept notes pour doubler tes dégâts au contact.</p>` +
       button('back', 'Compris', true),
   )
 }
 function baseMenu() {
   const offset = dialog === 'base' ? $('#panel').scrollTop : 0
-  const cards = plans
+  const cards = [...plans]
+    .sort(
+      (a, b) => Number(b.id === 'heart' && game.purified) - Number(a.id === 'heart' && game.purified),
+    )
     .map((plan) => {
-      const reason = canBuild(game, plan.id),
+      const reason = canBuild(game, plan.id) || (id && plan.id === 'heart' ? 'Hôte requis' : ''),
         cost = Object.entries(plan.price)
           .map(([k, n]) => n + ' ' + stock[k][0].toLowerCase())
           .join(' · ')
@@ -257,13 +265,18 @@ function baseMenu() {
     'La souche',
     '<p>Cœur ' +
       game.hp +
-      '/300  ·  Bois ' +
+      '/' +
+      maxHealth(game) +
+      '  ·  Bois ' +
       game.bag.wood +
       '  ·  Fibres ' +
       game.bag.fiber +
       '  ·  Graines ' +
       game.bag.grain +
       '</p>' +
+      (game.built.heart
+        ? '<p class="hint">Cœur II · Double saut pour planer, fleurs orange pour décoller.</p>'
+        : '') +
       cards +
       (!id && !isNight(game) ? button('night', 'Passer à la nuit', true) : '') +
       button('back', 'Retour'),
@@ -271,32 +284,32 @@ function baseMenu() {
   )
   $('#panel').scrollTop = offset
 }
+function journalMenu() {
+  panel('journal', 'Le chant du dé', journal(game, id, button), true)
+}
 function mapMenu() {
   panel(
     'map',
     'Le jardin',
-    `<svg id="atlas" viewBox="-58 -58 116 116" xmlns="http://www.w3.org/2000/svg"></svg>
- <p id="route"></p><p class="hint">Touche une note pour la suivre ou le centre pour rentrer.</p>` +
-      button('home', 'Retour à la souche') +
-      button('guide', 'Suivre l’objectif', true),
+    atlas(game, id) +
+      button('home', 'Vers la souche') +
+      button('guide', 'Objectif', true) +
+      button('journal', 'Carnet'),
     true,
   )
-  const svg = $('#atlas')
-  const p = game.players[id]
-  svg.innerHTML = `<circle r="58" fill="#75884b"/><circle r="54" stroke="#dadd85" stroke-dasharray="2 2" fill="#9ea45d" stroke-width=".6"/><ellipse cx="26" cy="17" rx="11" ry="9" fill="#4a8f89" stroke="#b1d0a6"/>
- <g stroke="#ebcc86" stroke-width="2" fill="none">${sites.map((s) => '<path d="M-3 0 Q ' + (s.x * 0.7 + 7) + ' ' + s.z * 0.7 + ' ' + s.x + ' ' + s.z + '"/>').join('')}</g>
- <g fill="#183c2b">${Array.from({ length: 69 }, (_, i) => '<circle cx="' + 55 * Math.cos(i * 2.39) + '" cy="' + 55 * Math.sin(i * 2.39) + '" r="' + (2 + (i % 4)) + '"/>').join('')}</g>
- ${sites.map((s) => '<g data-site="' + s.id + '" transform="translate(' + s.x + ',' + s.z + ')" style="cursor:pointer"><circle r="5.6" fill="#133d31" stroke="#edd598" stroke-width=".55"/><text y="2.3" text-anchor="middle" fill="' + (game.notes.includes(s.id) ? '#a6e981' : '#ffce60') + '" font-size="7">' + (game.notes.includes(s.id) ? '✓' : '♪') + '</text><text text-anchor="middle" y="9" font-size="3.3" fill="white" stroke="#304323" stroke-width=".8" paint-order="stroke">' + s.name.split(' ')[0] + '</text></g>').join('')}
- <g data-site="home" style="cursor:pointer"><circle cx="-3" r="4.3" fill="#80422b"/><text text-anchor="middle" x="-3" y="1.7" fill="#fff3ba" font-size="6">⌂</text></g>
- <circle cx="${p.x}" cy="${p.z}" r="2.2" fill="#ed6d2c" stroke="white" stroke-width=".8" pointer-events="none"/>
- ${game.duo ? '<circle cx="' + game.players[1 - id].x + '" cy="' + game.players[1 - id].z + '" r="2" fill="#84cfe8" stroke="white" stroke-width=".6" pointer-events="none"/>' : ''}`
-  label('#route', nearest(p, sites).name + '   ·   ' + game.notes.length + ' / 7 notes')
-  svg.onclick = (e) => {
-    const el = e.target.closest('[data-site]')
-    if (el) {
-      guide = el.dataset.site === 'home' ? door : sites[+el.dataset.site]
-      close()
-    }
+  $('#atlas').onclick = (e) => {
+    const el = e.target.closest('[data-site],[data-valve],[data-flower]')
+    if (!el) return
+    guide =
+      el.dataset.flower != null
+        ? springs[+el.dataset.flower]
+        : el.dataset.valve != null
+          ? valves[+el.dataset.valve]
+          : el.dataset.site === 'home'
+            ? door
+            : sites[+el.dataset.site]
+    close()
+    focusOn(guide)
   }
 }
 function partyMenu() {
@@ -399,7 +412,7 @@ function connect(joinCode) {
       notify(game, 'Brume est partie')
       if (dialog === 'party') partyMenu()
     }
-    if (m.type === 'state' && joinCode && m.game?.version === 1) {
+    if (m.type === 'state' && joinCode && m.game?.version === 2) {
       game = m.game
       if (connecting) {
         id = 1
@@ -425,11 +438,23 @@ function command(what) {
   else send({ type: 'action', what })
   if (what === 'attack') playTone(149, 0.125, 0.043)
   if (what === 'use') playTone(375, 0.19, 0.04)
+  if (what === 'summon' && game.boss) {
+    playTone(392, 2, 0.083)
+    playTone(784, 2.1, 0.035)
+    playTone(1175, 1.7, 0.022)
+  }
 }
 function use() {
   const choice = interaction(game, id)
   if (choice[0] === 'base') baseMenu()
-  else command('use')
+  else if (choice[0] === 'bell') panel('bell', 'Le dé à coudre', bellText(game, id, button))
+  else {
+    if (choice[0] === 'valve') {
+      guide = null
+      tracking = true
+    }
+    command('use')
+  }
 }
 async function fullscreen() {
   try {
@@ -463,9 +488,29 @@ $('#content').onclick = (e) => {
     close()
   }
   if (cmd === 'help') controls()
+  if (cmd === 'journal') journalMenu()
+  if (cmd === 'atlas') mapMenu()
+  if (cmd === 'track') {
+    guide = null
+    tracking = true
+    close()
+    focusOn(destination()[1])
+  }
+  if (cmd === 'summon') {
+    command('summon')
+    if (game.boss) {
+      save()
+      guide = null
+      tracking = true
+      close()
+      focusOn(game.boss)
+    } else panel('bell', 'Le dé à coudre', bellText(game, id, button))
+  }
   if (cmd === 'home' || cmd === 'guide') {
     guide = cmd === 'home' ? door : null
+    tracking = false
     close()
+    focusOn(destination()[1])
   }
   if (cmd === 'reset')
     panel(
@@ -496,7 +541,15 @@ $('#content').onclick = (e) => {
     if (id) close()
     else {
       save()
-      baseMenu()
+      if (cmd === 'build:heart' && game.built.heart) {
+        tracking = true
+        panel(
+          'bloom',
+          'Le Cœur fleurit',
+          '<p>La souche passe à 400 PV. Les volets se déploient et la samare est prête.</p><div class="paper"><p>Sur une fleur orange, touche Décoller pour prendre de la hauteur. Ailleurs, saute puis touche Planer. Le prochain siège aura trois vagues.</p></div>' +
+            button('back', 'Explorer', true),
+        )
+      } else baseMenu()
     }
   }
 }
@@ -508,13 +561,14 @@ $('#shade').onclick = (e) => {
 }
 $('#pause').onclick = pauseMenu
 $('#map').onclick = mapMenu
+$('#journal').onclick = journalMenu
 $('#place').onclick = mapMenu
 $('#party').onclick = partyMenu
 $('#full').onclick = fullscreen
 $('.audio').onclick = soundToggle
-$('#goal').onclick = () => {
-  const obj = destination()[1],
-    p = game.players[id]
+$('#goal').onclick = () => focusOn(destination()[1])
+function focusOn(obj) {
+  const p = game.players[id]
   yaw = Math.atan2(p.x - obj.x, p.z - obj.z)
   pitch = 0.32
 }
@@ -541,7 +595,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog) {
-    if (e.code === 'KeyM' && dialog === 'map') close()
+    if ((e.code === 'KeyM' && dialog === 'map') || (e.code === 'KeyJ' && dialog === 'journal')) close()
     return
   }
   keys.add(e.code)
@@ -552,6 +606,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') command('dodge')
   if (e.code === 'KeyM') mapMenu()
+  if (e.code === 'KeyJ') journalMenu()
   if (e.code === 'KeyP') command('ping')
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
@@ -621,16 +676,45 @@ function input() {
 }
 function destination() {
   const p = game.players[id]
-  if (guide && (isNear(p, guide, 1.8) || (guide.id != null && game.notes.includes(guide.id))))
-    guide = null
+  if (guide && isNear(p, guide, springs.includes(guide) ? 1.5 : 1.8)) guide = null
+  if (isNight(game)) return objective(game, p)
   if (game.ping && game.duo) return ['Signal du duo', game.ping]
   if (guide) return [guide.name || 'La souche', guide]
-  return objective(game, p)
+  return tracking ? quest(game, p) : objective(game, p)
 }
-let keyBefore = ''
+let keyBefore = '',
+  inHunt = false
 function hud(now) {
   const p = game.players[id],
     night = isNight(game)
+  if (inHunt !== !!game.boss) {
+    inHunt = !!game.boss
+    $('#hud').classList.toggle('hunt', inHunt)
+    if (inHunt) {
+      guide = null
+      focusOn(game.boss)
+    }
+  }
+  show('#guardian', inHunt)
+  if (game.boss) {
+    const b = game.boss
+    label('#guardian span', Math.ceil(b.hp) + ' / ' + b.max)
+    label('#guardian small', tip(b))
+    $('#guardian i').style.width = (100 * b.hp) / b.max + '%'
+    if ($('#guardian').dataset.state !== b.state) {
+      $('#guardian').dataset.state = b.state
+      if (b.state === 'windup') {
+        playTone(110, 0.54, 0.11)
+        playTone(165, 0.49, 0.055)
+      }
+      if (b.state === 'charge') playTone(73, 0.41, 0.13)
+      if (b.state === 'stunned') {
+        playTone(988, 1.67, 0.053)
+        playTone(1318, 1.14, 0.026)
+      }
+    }
+  }
+  $('#journal').classList.toggle('spark', !game.built.heart)
   const phase = night ? 1 : 0
   if (lastPhase !== phase) {
     $('#phase').innerHTML = icon(night ? 'moon' : 'sun')
@@ -646,7 +730,13 @@ function hud(now) {
     'Jour ' +
       game.day +
       '  ·  ' +
-      (night ? 'Siège ' + game.wave + '/2' : game.time >= 600 ? 'Crépuscule' : 'Soleil') +
+      (game.boss
+        ? 'Duel'
+        : night
+          ? 'Siège ' + game.wave + '/' + totalWaves(game)
+          : game.time >= 600
+            ? 'Crépuscule'
+            : 'Soleil') +
       '  ·  ' +
       mins +
       ':' +
@@ -660,14 +750,15 @@ function hud(now) {
   label('#goal b', text)
   label('#goal small', Math.ceil(d) + ' H')
   $('#pointer').style.transform = 'rotate(' + (Math.atan2(dest.x - p.x, p.z - dest.z) + yaw) + 'rad)'
-  const pos = view.project(dest, dest.id === undefined ? 2.16 : 1.75)
+  const pos = game.boss ? null : view.project(dest, dest.id === undefined ? 2.16 : 1.75)
   show('#target', !!pos && pos[1] > 114 && d > 2.65 && d < 38)
   if (pos) {
     $('#target').style.left = pos[0] + 'px'
     $('#target').style.top = pos[1] + 'px'
     label('#target', Math.ceil(d) + ' H')
   }
-  const [key, verb] = interaction(game, id)
+  const [action, verb] = interaction(game, id)
+  const key = verb === 'Planer' || verb === 'Replier' || verb === 'Décoller' ? 'leaf' : action
   if (keyBefore !== key) {
     $('#action').innerHTML = icon(key)
     keyBefore = key
@@ -685,7 +776,7 @@ function hud(now) {
   previousHp = p.hp
   if (p.down) toast('Retour dans ' + Math.ceil(p.down) + ' s', 80)
   if (now > toastTime) show('#toast', false)
-  show('#tutorial', now < helpEnd)
+  show('#tutorial', now < helpEnd && !game.boss)
 }
 function loop(now) {
   requestAnimationFrame(loop)

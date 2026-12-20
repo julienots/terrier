@@ -714,3 +714,231 @@ h1 {
     display: none;
   }
 }
+
+#journal.spark {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+#journal.spark:after {
+  content: '';
+  position: absolute;
+  right: 2px;
+  top: 3px;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px #f6aa48;
+  background: #ffe4a3;
+  border: 1px solid #513119;
+}
+.paper {
+  color: #263f2b;
+  background: linear-gradient(125deg, #fff1ce, #f3d9a1);
+  border-radius: 16px;
+  margin: 6px 0 14px;
+  padding: 14px 19px;
+  text-align: left;
+  box-shadow:
+    inset 0 0 0 3px #7f572b22,
+    0 3px 8px #08130b40;
+}
+#content .paper p {
+  font-size: 15px;
+  margin: 0;
+  color: #624522;
+}
+.paper ol {
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  list-style-type: none;
+}
+.paper li {
+  border-top: 1px solid #80652a30;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 0;
+}
+.paper li > span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+  aspect-ratio: 1;
+  border: 1px solid #a87b41;
+  color: #76623b;
+  border-radius: 50%;
+}
+.paper svg {
+  width: 24px;
+  height: 24px;
+}
+.paper small {
+  display: block;
+  color: #544e38;
+  font-size: 13px;
+  margin-top: 3px;
+}
+.paper li.done > span {
+  background: #28614a;
+  color: white;
+  font-size: 21px;
+  border-color: #1b553c;
+}
+.paper li.active > span {
+  background: #ffc363;
+  color: #733613;
+}
+#guardian {
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(175deg, #362344ee, #15132ade);
+  border: 1px solid #eabb95a3;
+  width: min(34vw, 390px);
+  border-radius: 20px;
+  padding: 10px 16px;
+  box-shadow: 0 4px 14px #08071840;
+}
+#guardian > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 17px;
+}
+#guardian span {
+  font-size: 13px;
+}
+#guardian .bar {
+  width: 100%;
+  margin: 6px 0;
+  background: #765878;
+}
+#guardian i {
+  background: linear-gradient(#ffacc8, #ed6262);
+}
+#guardian small {
+  display: block;
+  text-align: center;
+  color: #ffdea3;
+  font-size: 14px;
+}
+#guardian[data-state='stunned'] {
+  background: #194330f5;
+  border-color: #ffecc3;
+}
+#guardian[data-state='windup'] {
+  background: #822531f5;
+  border-color: #ffe6ad;
+}
+.hunt #clock {
+  display: none;
+}
+.hunt #toast {
+  top: auto;
+  bottom: var(--bottom);
+  font-size: 14px;
+  padding: 7px 15px;
+}
+@media (max-width: 960px) {
+  #guardian {
+    width: 32vw;
+    padding: 6px 10px;
+  }
+  #guardian > div:first-child {
+    font-size: 14px;
+  }
+  #guardian small,
+  #guardian span {
+    font-size: 12px;
+  }
+  .hunt #toast {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #guardian {
+    width: 35vw;
+  }
+  .paper li {
+    padding: 7px 0;
+  }
+  .paper li > span {
+    flex-basis: 32px;
+  }
+  .paper small {
+    font-size: 12px;
+  }
+  #content .paper p {
+    font-size: 13px;
+  }
+  .paper {
+    padding: 10px 16px;
+  }
+}
+@media (max-width: 700px) and (orientation: landscape) {
+  #guardian {
+    left: 47%;
+    width: 34vw;
+  }
+  #guardian > div:first-child {
+    font-size: 13px;
+  }
+  #guardian small,
+  #guardian span {
+    font-size: 11px;
+  }
+  #hud .top-tools {
+    gap: 4px;
+  }
+  #hud .top-tools button {
+    width: 39px;
+    height: 39px;
+  }
+}
+@media (orientation: portrait) {
+  #guardian {
+    left: 50%;
+    top: calc(var(--top) + 99px);
+    width: 84%;
+  }
+  .hunt #goal {
+    top: calc(var(--top) + 173px);
+  }
+  #hud .top-tools {
+    gap: 5px;
+  }
+  #hud .top-tools button {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (orientation: portrait) and (max-width: 360px) {
+  #hud .top-tools {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #guardian {
+    top: calc(var(--top) + 112px);
+  }
+  .hunt #goal {
+    top: calc(var(--top) + 187px);
+  }
+}
+
+@media (max-height: 620px) {
+  .logbook {
+    display: flex;
+    flex-direction: column;
+  }
+  .logbook .book-actions {
+    order: -1;
+  }
+  #content .book-actions button {
+    height: 39px;
+    margin: 2px 3px 6px;
+    padding: 0 18px;
+    font-size: 15px;
+  }
+}

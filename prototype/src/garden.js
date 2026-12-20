@@ -255,7 +255,9 @@ function path(x, z) {
 function vegetation(scene, low) {
   // Clip close foreground plants along the line of sight to the player.
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  const focusDepth = { value: 6 }
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uDepth = focusDepth
     shader.vertexShader =
       'varying vec3 vGarden;\n' +
       shader.vertexShader.replace(
@@ -265,12 +267,14 @@ function vegetation(scene, low) {
       vGarden=mvPosition.xyz;`,
       )
     shader.fragmentShader =
-      'varying vec3 vGarden;\n' +
+      'uniform float uDepth; varying vec3 vGarden;\n' +
       shader.fragmentShader.replace(
         '#include <clipping_planes_fragment>',
         `
       #include <clipping_planes_fragment>
-      if(length(vGarden)<2.1 || (-vGarden.z<5.1 && length(vGarden.xy)<1.14)) discard;`,
+      float depth = -vGarden.z;
+      float radius = min(3.0, 1.5 + 0.36 * (uDepth - depth));
+      if(depth<1.6 || (depth<uDepth-0.45 && length(vGarden.xy)<radius)) discard;`,
       )
   }
   const patches = []
@@ -337,11 +341,11 @@ function vegetation(scene, low) {
     mushroom(m, x, height(x, z), z, h)
   for (const [x, z, h] of [
     [-7, 1, 6],
-    [-8, 4.4, 4],
+    [-6, 4.4, 4],
     [5, 1, 4],
     [7, 2, 6],
     [9, -4, 7],
-    [-10, 9, 6],
+    [-14, 8, 6],
     [5, 12, 4],
     [-5, 14, 4],
   ])
@@ -360,8 +364,11 @@ function vegetation(scene, low) {
   m.rod([9, -0.6, -14], [12, 7, -14], 0.882, 0.71, 0x646a56)
   m.ball(10.36, 2, -14, 2.6, 4, 0.411, 0x686b58, -0.38, 14)
   m.ring(17.39, 19.5, -14, 1.49, 0.33, 0x975528)
-  scene.add(m.mesh())
-  return (p) => {
+  const plants = m.mesh()
+  plants.material = material
+  scene.add(plants)
+  return (p, depth) => {
+    focusDepth.value = depth
     for (const t of patches) t.patch.visible = dist(t, p) < (low ? 24 : 42)
   }
 }
@@ -460,7 +467,8 @@ export function garden(scene, low) {
   for (const { x, z, id } of sites) {
     const m = new Model()
     landmark(m, id)
-    attach(scene, m.mesh(), x, height(x, z - 3), z - 3)
+    const prop = attach(scene, m.mesh(), x, height(x, z - 3), z - 3)
+    if (id === 0) prop.name = 'thimble'
   }
   const setPlants = vegetation(scene, low)
   const setHome = stump(scene)
@@ -480,8 +488,8 @@ export function garden(scene, low) {
     )
   }
   scene.add(litter.mesh(false))
-  return (g, t, p) => {
-    setPlants(p)
+  return (g, t, p, depth) => {
+    setPlants(p, depth)
     setHome(g, t)
     for (const tree of grove) tree.trunk.visible = dist(p, tree) < (low ? 37 : 61)
   }

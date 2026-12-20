@@ -2,9 +2,11 @@
 
 Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantesque, une souche creuse à agrandir, de l'exploration et de l'automatisation le jour, la défense de la base la nuit. Jouable seul ou à deux sur la même partie (rejoindre et quitter à tout moment).
 
-## [Prototype 3D jouable](prototype/README.md)
+## [Prototype 3D jouable · 0.2](prototype/README.md)
 
 Le premier jardin de **Terrier · Les sept notes** est jouable dans un navigateur, en solo ou en duo par code. Explore les sept lieux sans chargement, récupère le bouton, équipe la souche et défends-la de nuit.
+
+Touche le livre doré ou appuie sur **J** pour commencer **Le chant du dé**. Ouvre les deux vannes, attire la Baveuse contre le dé et améliore le Cœur de la souche après un siège réussi. Une fois la samare débloquée, les fleurs orange permettent de survoler le jardin.
 
 Avec Node.js 22 ou 24, depuis la racine du dépôt, lance le serveur puis ouvre [le jeu sur cet ordinateur](http://localhost:3000/).
 
@@ -24,7 +26,7 @@ Le [guide du prototype](prototype/README.md) détaille les commandes tactiles, l
 
 Le dossier décrit le parcours du premier jour, les sept régions, les ateliers, la défense nocturne, la coopération Android et iOS, les choix artistiques et techniques et le plan de production. La [maquette de la souche](conception/souche.svg) illustre la gestion du potager à deux.
 
-Dans le classeur, modifier les cellules ocre des feuilles **Vagues**, **Bestiaire** et **Atelier**. La feuille **Bilan** compare les sièges en solo et en duo. Les valeurs sont des hypothèses de conception. Le prototype reprend les deux vagues du premier palier.
+Dans le classeur, modifier les cellules ocre des feuilles **Vagues**, **Bestiaire** et **Atelier**. La feuille **Bilan** compare les sièges en solo et en duo. Les valeurs sont des hypothèses de conception. Le prototype reprend les deux vagues du premier palier et les trois du deuxième.
 
 Les deux illustrations de conception ont été générées pour ce dossier.
 

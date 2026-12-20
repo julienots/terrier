@@ -1,5 +1,17 @@
 import {
+  newGuardian,
+  resizeGuardian,
+  advanceGuardian,
+  protectedByShell,
+  hitGuardian,
+} from './guardian.js'
+import {
   door,
+  maxHealth,
+  totalWaves,
+  isSpring,
+  fullyOpen,
+  floor,
   sites,
   stock,
   loot,
@@ -23,6 +35,7 @@ function player(x) {
     speed: 0,
     y: 0,
     vy: 0,
+    glide: false,
     cool: 0,
     dash: 0,
     hit: 0,
@@ -33,7 +46,10 @@ function player(x) {
 }
 export function createGame() {
   return {
-    version: 1,
+    version: 2,
+    valves: [false, false],
+    purified: false,
+    boss: null,
     players: [player(0), player(-1.6)],
     duo: false,
     day: 1,
@@ -57,6 +73,14 @@ export function createGame() {
     signal: 0,
   }
 }
+export function restoreGame(data) {
+  if (![1, 2].includes(data?.version) || data.players?.length !== 2) return
+  const g = { ...createGame(), ...data, version: 2 }
+  // Keep the old note and home, even when upgrading an existing garden.
+  g.players = g.players.map((p) => ({ ...player(p.x), ...p }))
+  unplug(g)
+  return g
+}
 export const idle = { dx: 0, dz: 0 }
 export function notify(g, msg, tone = 0) {
   g.signal++
@@ -64,12 +88,18 @@ export function notify(g, msg, tone = 0) {
 }
 export function unplug(g) {
   g.duo = false
+  resizeGuardian(g)
   g.button.held = g.button.held.filter((id) => id !== 1)
 }
 function aim(p, target) {
   p.angle = Math.atan2(target.x - p.x, target.z - p.z)
 }
 function damage(g, e, v) {
+  if (e === g.boss) {
+    hitGuardian(e, v)
+    if (!e.hp) endHunt(g, true)
+    return
+  }
   e.hp -= v
   e.flash = 0.2
   if (e.hp <= 0) {
@@ -89,7 +119,8 @@ export function act(g, id, what) {
     if (p.cool > 0 || g.button.held.includes(id)) return
     p.cool = 0.45
     p.hit = 0.32
-    const e = nearest(p, g.enemies)
+    const e = g.boss || nearest(p, g.enemies)
+    if (g.boss && protectedByShell(g.boss)) return
     if (e && isNear(p, e, 2.85)) {
       aim(p, e)
       damage(g, e, g.notes.length === 7 ? 24 : 12)
@@ -98,16 +129,39 @@ export function act(g, id, what) {
       shoot(g, p, e, 16)
     }
   } else if (what === 'dodge' && p.dash === 0 && !g.button.held.includes(id)) {
+    if (g.boss && (g.boss.state === 'windup' || g.boss.state === 'charge') && p.speed < 0.05)
+      p.angle = g.boss.angle + ((id ? -1 : 1) * Math.PI) / 2
     p.dash = 0.85
     p.inv = 0.45
-  } else if (what === 'jump' && p.y === 0 && !g.button.held.includes(id)) {
-    p.vy = 6.6
+  } else if (what === 'jump' && !g.button.held.includes(id)) {
+    if (p.y === 0) {
+      const launch = g.built.heart && isSpring(p)
+      p.vy = launch ? 16.5 : 6.6
+      p.glide = !!launch
+    } else if (g.built.heart) p.glide = !p.glide
+  } else if (
+    what === 'summon' &&
+    !id &&
+    !isNight(g) &&
+    !g.purified &&
+    fullyOpen(g) &&
+    isNear(p, sites[0]) &&
+    !g.button.held.length
+  ) {
+    g.time = 720
+    g.boss = newGuardian()
+    resizeGuardian(g)
+    notify(g, 'Attire sa charge contre le dé !', 196)
   } else if (what === 'ping') {
     g.ping = { x: p.x, z: p.z, t: 12 }
     notify(g, (id ? 'Brume' : 'Sureau') + ' t’appelle', 660)
   } else if (what === 'use') {
     const [key, , k] = interaction(g, id)
     if (key === 'jump') act(g, id, key)
+    if (key === 'valve') {
+      g.valves[k] = true
+      notify(g, fullyOpen(g) ? 'Eau rétablie ! Sonne le dé.' : 'Première vanne ouverte  ·  1/2', 523)
+    }
     if (key === 'carry') {
       g.button.held.push(id)
       notify(
@@ -141,13 +195,18 @@ export function act(g, id, what) {
     g.time = 720
   } else if (what.startsWith('build:') && isNear(p, door, 3)) {
     const key = what.slice(6)
-    if (canBuild(g, key)) return
+    if (canBuild(g, key) || (id && key === 'heart')) return
     const plan = plans.find((pl) => pl.id === key)
     for (const [key, n] of Object.entries(plan.price)) g.bag[key] -= n
     if (key === 'repair') {
-      g.hp = Math.min(300, g.hp + 50)
+      g.hp = Math.min(maxHealth(g), g.hp + 50)
       if (g.built.wall) g.wall = Math.min(120, g.wall + 50)
     } else g.built[key] = true
+    if (key === 'heart') {
+      g.hp = maxHealth(g)
+      notify(g, 'Cœur II  ·  Samare débloquée !', 880)
+      return
+    }
     if (key === 'wall') g.wall = 120
     notify(g, key === 'repair' ? 'Réparation terminée' : plan.name + ' en place !', 784)
   }
@@ -157,9 +216,12 @@ function deliver(g) {
   notify(g, 'Bouton livré à la souche', 659)
 }
 function wave(g) {
-  const n = g.wave === 0 ? 2 : 3
-  for (let i = 0; i < n + Number(g.duo); i++) {
-    const spider = i >= n || (g.wave === 1 && i < 2)
+  // L = slug, A = spider. Freeze the composition on spawn.
+  const groups = g.built.heart ? ['LLAA', 'AAAA', 'LLLAA'] : ['LL', 'AAL']
+  const base = groups[g.wave]
+  const wave = base + (g.duo ? 'A'.repeat(Math.ceil(base.length / 3)) : '')
+  for (let i = 0; i < wave.length; i++) {
+    const spider = wave[i] === 'A'
     const hp = spider ? 36 : 48
     const x = door.x + Math.sin((i - 1) * 0.92) * 10
     g.enemies.push({
@@ -174,7 +236,22 @@ function wave(g) {
       flash: 0,
     })
   }
-  notify(g, 'Siège  ·  Vague ' + ++g.wave + ' sur 2', 165)
+  notify(g, 'Siège  ·  Vague ' + ++g.wave + ' sur ' + totalWaves(g), 165)
+}
+function endHunt(g, won) {
+  g.boss = null
+  if (won) {
+    g.purified = true
+    if (!g.notes.includes(0)) g.notes.push(0)
+  }
+  resetDay(g)
+  notify(
+    g,
+    won
+      ? 'Clairière purifiée  ·  La note du dé résonne !'
+      : 'La Baveuse se retire. Les vannes restent ouvertes.',
+    won ? 784 : 147,
+  )
 }
 function dawn(g) {
   const won = g.hp > 0
@@ -182,7 +259,11 @@ function dawn(g) {
     g.wins++
     g.bag.wood += 4
   }
-  g.hp = won ? Math.min(300, g.hp + 75) : 150
+  g.hp = won ? Math.min(maxHealth(g), g.hp + maxHealth(g) / 4) : maxHealth(g) / 2
+  resetDay(g)
+  notify(g, won ? 'Souche sauvée !  +4 bois' : 'La souche repousse à l’aube', won ? 880 : 147)
+}
+function resetDay(g) {
   g.players.forEach((p) => {
     p.hp = 100
     p.down = 0
@@ -192,7 +273,7 @@ function dawn(g) {
   g.time = 0
   g.day++
   g.taken = {}
-  notify(g, won ? 'Souche sauvée !  +4 bois' : 'La souche repousse à l’aube', won ? 880 : 147)
+  g.arrows = []
 }
 export function tick(g, inputs, dt) {
   const players = g.players.slice(0, g.duo ? 2 : 1)
@@ -215,7 +296,15 @@ export function tick(g, inputs, dt) {
     if (mag > 0.05 && p.hit < 0.15) p.angle = Math.atan2(dx, dz)
     const oldX = p.x,
       oldZ = p.z
-    const speed = hauling ? (carriers.length === 2 ? 4 : 2.1) : lake(p.x, p.z) < 8 ? 2.4 : 5.7
+    const speed = p.glide
+      ? 8.5
+      : hauling
+        ? carriers.length === 2
+          ? 4
+          : 2.1
+        : lake(p.x, p.z) < 8
+          ? 2.4
+          : 5.7
     if (p.dash > 0.63) move(p, Math.sin(p.angle) * dt * 13, Math.cos(p.angle) * dt * 13)
     else move(p, (dx * dt * speed) / Math.max(1, mag), (dz * dt * speed) / Math.max(1, mag))
     if (hauling && carriers.length === 2 && dist(p, players[1 - id]) > 2.8) {
@@ -225,8 +314,13 @@ export function tick(g, inputs, dt) {
     p.speed = Math.hypot(p.x - oldX, p.z - oldZ) / dt
     p.steps += p.speed * dt * 2.7
     p.vy -= 17 * dt
-    p.y = Math.max(0, p.y + p.vy * dt)
-    if (p.y === 0) p.vy = 0
+    if (p.glide) p.vy = Math.max(-1.85, p.vy)
+    const drop = p.y > 0 ? floor(oldX, oldZ) - floor(p.x, p.z) : 0
+    p.y = Math.max(0, p.y + p.vy * dt + drop)
+    if (p.y === 0) {
+      p.vy = 0
+      p.glide = false
+    }
   }
   const b = g.button
   if (b.held.length) {
@@ -242,7 +336,14 @@ export function tick(g, inputs, dt) {
   }
   g.arrows = g.arrows.filter((a) => (a.t -= dt) > 0)
   if (!isNight(g)) return
-  if (!g.wave || (g.wave === 1 && g.time >= 741)) wave(g)
+  if (g.boss) {
+    const event = advanceGuardian(g, players, dt)
+    if (event === 'stunned') notify(g, 'Étourdie ! Attaque maintenant.', 659)
+    if (!g.boss.hp) endHunt(g, true)
+    else if (g.time >= 960 || players.every((p) => !p.hp) || g.boss.absent >= 6) endHunt(g, false)
+    return
+  }
+  if (g.wave < totalWaves(g) && g.time >= 720 + 21 * g.wave) wave(g)
   g.shot = Math.max(0, g.shot - dt)
   if (g.built.turret && g.bag.grain && g.shot === 0) {
     const from = { x: -0.55, z: 2.8, high: true }
@@ -277,5 +378,5 @@ export function tick(g, inputs, dt) {
       else g.hp = Math.max(0, g.hp - val)
     }
   }
-  if (!g.hp || g.time >= 960 || (g.wave === 2 && !g.enemies.length)) dawn(g)
+  if (!g.hp || g.time >= 960 || (g.wave === totalWaves(g) && !g.enemies.length)) dawn(g)
 }

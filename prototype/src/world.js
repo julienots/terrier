@@ -10,6 +10,24 @@ export const sites = [
   ['Mur de lierre', -35, -28, 392, '#bcd978'],
   ['Grand chêne', 8, -46, 494, '#f1d778'],
 ].map(([name, x, z, tone, color], id) => ({ name, x, z, tone, id, color }))
+export const valves = [
+  { id: 0, name: 'Vanne de la pelle', x: 8, z: -9 },
+  { id: 1, name: 'Vanne de la berge', x: 16, z: 12 },
+]
+export const springs = [
+  { x: -1, z: 11.2 },
+  { x: 11, z: 8 },
+  { x: -21, z: 20 },
+  { x: 19, z: -16 },
+  { x: -20, z: -24 },
+  { x: 9, z: 33 },
+  { x: -38, z: 5 },
+  { x: 6, z: -33 },
+].map((pt) => ({ ...pt, name: 'Fleur de samare' }))
+export const isSpring = (p) => springs.some((o) => isNear(p, o, 1.66))
+export const maxHealth = (g) => (g.built.heart ? 400 : 300)
+export const totalWaves = (g) => (g.built.heart ? 3 : 2)
+export const fullyOpen = (g) => g.valves.every(Boolean)
 export function rng(seed) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
 }
@@ -59,7 +77,12 @@ for (let i = 0; i < 140; i++) {
   trees.push(tree)
   solids.push(tree)
 }
-for (const s of sites) solids.push({ x: s.x, z: s.z - 3, r: [1.65, 1.3, 1.2, 1.8, 2, 2, 2.1][s.id] })
+export const landmarks = sites.map((s) => ({
+  x: s.x,
+  z: s.z - 3,
+  r: [1.65, 1.3, 1.2, 1.8, 2, 2, 2.1][s.id],
+}))
+solids.push(...landmarks)
 export const loot = [
   [1, 5.6, 'wood'],
   [4, 3, 'fiber'],
@@ -124,6 +147,12 @@ export const plans = [
     price: { wood: 6, fiber: 4 },
   },
   {
+    id: 'heart',
+    name: 'Cœur II',
+    info: 'Volets en pétales, 400 PV et vol en samare. Le prochain siège aura trois vagues.',
+    price: { wood: 12, fiber: 10 },
+  },
+  {
     id: 'repair',
     name: 'Réparer',
     info: 'Restaure 50 PV à la souche et à la palissade.',
@@ -134,6 +163,10 @@ export const isNight = (g) => g.time >= 720
 export const isNear = (p, target, r = 2.4) => dist(p, target) <= r
 export function canBuild(g, id) {
   const plan = plans.find((pl) => pl.id === id)
+  if (id === 'heart' && !g.built.heart) {
+    if (!g.purified) return 'Vaincre la Baveuse'
+    if (!g.wins) return 'Gagner un siège'
+  }
   if (!plan) return 'Plan inconnu'
   if (id !== 'repair') {
     if (g.built[id]) return 'Construit'
@@ -141,11 +174,32 @@ export function canBuild(g, id) {
     if (id !== 'bench' && !g.built.bench) return 'Établi requis'
     if (id === 'lift' && !g.button.home) return 'Bouton requis'
     if (id === 'turret' && !g.built.lift) return 'Monte-charge requis'
-  } else if (g.hp >= 300 && (!g.built.wall || g.wall >= 120)) return 'Déjà intact'
+  } else if (g.hp >= maxHealth(g) && (!g.built.wall || g.wall >= 120)) return 'Déjà intact'
   if (Object.entries(plan.price).some(([k, n]) => g.bag[k] < n)) return 'Stock insuffisant'
   return ''
 }
+export function quest(g, p) {
+  if (g.boss) return ['La Baveuse', g.boss]
+  if (!fullyOpen(g)) return ['Ouvre la vanne', nearest(p, valves, (v) => !g.valves[v.id])]
+  if (!g.purified) return ['Sonne le dé', sites[0]]
+  if (!g.wins) return ['Remporte un siège', door]
+  if (!g.built.bench && g.bag.wood >= 4 && g.bag.fiber >= 2) return ['Construis l’établi', door]
+  if (!g.built.heart) {
+    const needed = g.built.bench ? 'heart' : 'bench'
+    for (const [k, n] of Object.entries(plans.find((v) => v.id === needed).price)) {
+      if (g.bag[k] < n)
+        return [
+          stock[k][0] + ' ' + g.bag[k] + '/' + n,
+          nearest(p, loot, (v) => v.type === k && !g.taken[v.id]) || door,
+        ]
+    }
+    return ['Améliore le Cœur', door]
+  }
+  const site = nearest(p, sites, (s) => !g.notes.includes(s.id))
+  return site ? ['Retrouve les sept notes', site] : ['Le jardin chante à nouveau', door]
+}
 export function objective(g, p) {
+  if (g.boss) return quest(g, p)
   if (isNight(g)) return ['Protège la souche', nearest(p, g.enemies) || door]
   if (!g.built.bench || !g.built.lift || !g.built.wall) {
     for (const [k, n] of [
@@ -171,23 +225,29 @@ export function objective(g, p) {
     return [g.built.lift ? 'Pose la palissade' : 'Installe le monte-charge', door]
   }
   if (!g.wins) return ['Lance le siège à la souche', door]
-  const site = nearest(p, sites, (s) => !g.notes.includes(s.id))
-  return site ? ['Retrouve les sept notes', site] : ['Le jardin chante à nouveau', door]
+  return quest(g, p)
 }
 export function interaction(g, id) {
   const p = g.players[id],
     b = g.button
+  if (p.y > 0 && g.built.heart) return ['jump', p.glide ? 'Replier' : 'Planer']
   if (b.held.includes(id)) return ['drop', isNear(p, door, 3) ? 'Livrer' : 'Poser']
 
   const targets = [
-    ...sites.filter((s) => !g.notes.includes(s.id)),
+    ...sites.filter((s) => s.id !== 0 && !g.notes.includes(s.id)),
+    ...(!isNight(g) ? valves.filter((v) => !g.valves[v.id]) : []),
+    ...(!isNight(g) && !g.purified ? [sites[0]] : []),
     ...loot.filter((o) => !g.taken[o.id]),
   ]
   const near = nearest(p, targets)
-  if (!b.home && isNear(p, b) && (!near || dist(p, b) < dist(p, near)))
+  if (!g.boss && !b.home && isNear(p, b) && (!near || dist(p, b) < dist(p, near)))
     return ['carry', b.held.length ? 'Aider' : 'Tirer']
-  if (near && isNear(p, near))
+  if (g.built.heart && isSpring(p)) return ['jump', 'Décoller']
+  if (near && isNear(p, near)) {
+    if (valves.includes(near)) return ['valve', 'Ouvrir', near.id]
+    if (near === sites[0]) return ['bell', 'Le dé']
     return near.type ? ['gather', stock[near.type][0], near.id] : ['note', 'Sonner', near.id]
+  }
   if (isNear(p, door, 3)) return ['base', 'Souche']
   return ['jump', 'Sauter']
 }
