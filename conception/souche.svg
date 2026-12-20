@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="510" viewBox="0 0 1160 510" role="img" aria-labelledby="titre info">
+<title id="titre">Terrier • La souche en coupe</title>
+<desc id="info">La réserve alimente un potager à l’étage, puis une tourelle, par un monte-charge. Le panneau de production indique les quantités et la prochaine récolte.</desc>
+<defs>
+ <linearGradient id="fond" x2="0" y2="1"><stop stop-color="#214d47"/><stop offset="1" stop-color="#102e2a"/></linearGradient>
+ <radialGradient id="bois"><stop stop-color="#975534"/><stop offset="1" stop-color="#512f27"/></radialGradient>
+ <pattern id="cernes" width="31" height="190" patternUnits="userSpaceOnUse"><path d="M8 0 Q28 40 14 95 T8 190M21 0Q35 30 25 94" fill="none" stroke="#743f29" stroke-width="5"/></pattern>
+ <g id="roue"><circle r="35" fill="#723428" stroke="#ec9a52" stroke-width="3"/><circle r="28" fill="#be4c31" stroke="#843723" stroke-width="4"/><path d="M-9-9h18M-9 9h18" stroke="#512f27" stroke-width="10" stroke-linecap="round" stroke-dasharray="1 17"/></g>
+ <g id="plante"><path d="M0 0Q0-32-14-36" fill="none" stroke="#acbf61" stroke-width="4"/><path d="M0-12Q0-36 24-37Q18-14 0-12" fill="#c6d569"/><path d="M-4-23Q-31-23-32-50Q-9-48-4-23" fill="#9cb543"/></g>
+ <g id="caisse"><path d="M0 0L-5-42H65L60 0Z" fill="#b46c36" stroke="#69391f" stroke-width="4"/><path d="M-4-33H65M-4-9H63" stroke="#f6c176" stroke-width="6"/><path d="M12-39V-3M47-39V-3" stroke="#794e33" stroke-width="7"/></g>
+ <style>text{font-family:"Open Sans",sans-serif;font-weight:600;fill:#fff0ca;font-size:23px}.small{font-size:19px}.dark{fill:#20463a}.head{font-size:33px; font-family:Georgia,serif;font-weight:bold}.gold{fill:#fbd08a}</style>
+</defs>
+<rect width="1160" height="510" rx="25" fill="url(#fond)"/>
+<path d="M0 413Q76 372 38 94Q128 198 116 330Q130 204 181 163Q139 368 235 412M520 405Q597 388 628 40Q661 208 618 301Q691 249 710 172L685 433Z" fill="#326151"/>
+<path id="tronc" d="M65 417Q193 390 150 88L211 103 243 79 357 101 452 79 479 102 562 80Q529 390 668 422Z" fill="#995331"/>
+<use href="#tronc" fill="url(#cernes)" style="opacity:.16"/>
+<path d="M156 421Q235 346 202 124L289 139 399 123 505 133Q484 347 574 418Z" fill="url(#bois)" stroke="#d68c4e" stroke-width="11"/>
+<path d="M152 90Q175 73 204 89Q223 59 258 74M441 80Q473 65 487 83Q527 59 559 78" fill="none" stroke="#829c4b" stroke-width="17" stroke-linecap="round"/>
+<path d="M193 317Q320 328 553 308M196 214Q357 220 534 212" stroke="#4e2f20" stroke-width="17" fill="none"/>
+<path d="M193 312Q320 323 553 303M196 209Q357 215 534 207" stroke="#db9753" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M230 377V159Q273 135 308 153L327 164" stroke="#eeb274" stroke-width="5" fill="none"/>
+<path d="M262 370V169H320" stroke="#ec7d4a" stroke-dasharray="5 6" stroke-width="4" fill="none"/>
+<use href="#roue" x="246" y="370"/>
+<use href="#caisse" x="216" y="289"/>
+<use href="#caisse" x="332" y="408"/><use href="#caisse" x="405" y="408"/>
+<use href="#plante" x="343" y="298"/><use href="#plante" x="395" y="296"/><use href="#plante" x="446" y="295"/>
+<path d="M305 287L475 281 465 305 319 310Z" fill="#cb8243" stroke="#6c432c" stroke-width="3"/>
+<path d="M354 203L396 162 429 199M397 167L483 128" stroke="#cb8a4b" stroke-width="17" fill="none" stroke-linecap="round"/>
+<path d="M349 151Q391 232 418 146Z" fill="#ecb456"/><path d="M348 148Q368 109 417 146" fill="#895335" stroke="#bf804a" stroke-width="7"/>
+<g fill="none" stroke="#ffd293" stroke-width="2"><path d="M229 371H143M416 164H561M463 271H575"/><rect x="295" y="229" width="191" height="91" rx="33" stroke-dasharray="6 5"/></g>
+<text x="26" y="363" class="small">Monte-charge</text><text x="568" y="170">Tourelle</text><text x="585" y="277">Potager</text><text x="548" y="398">Réserve</text>
+<text x="37" y="46" class="head">La souche</text><text x="289" y="43" class="gold">Cœur III</text><text x="483" y="43">Jour 9  ·  06:20</text>
+<path d="M758 17H1112Q1142 19 1136 60L1133 393Q1132 421 1100 419L749 422Q721 422 724 383L720 53Q719 16 758 17Z" fill="#f9edce"/>
+<text x="753" y="61" class="dark small">ÉTAGE  2     /     PRODUCTION</text>
+<text x="753" y="105" class="head dark">Potager</text>
+<text x="753" y="142" class="dark">6 graines dans 24 s</text>
+<rect x="753" y="162" width="347" height="12" rx="6" fill="#d0c09b"/><rect x="753" y="162" width="208" height="12" rx="6" fill="#558059"/>
+<g text-anchor="end"><text x="1100" y="215" class="dark">7</text><text x="1100" y="254" class="dark">1</text><text x="1100" y="293" class="dark">12 / 24</text></g>
+<text x="753" y="215" class="dark">Humus disponible</text><text x="753" y="254" class="dark">Humus réservé</text><text x="753" y="293" class="dark">Panier de la tourelle</text>
+<rect x="753" y="332" width="347" height="60" rx="28" fill="#26594c"/><text x="926" y="370" text-anchor="middle">Régler la production</text>
+<path d="M21 441H1139" stroke="#8baa7d"/><path d="M359 442H590L580 493H376Z" fill="#ebaf61"/>
+<g text-anchor="middle"><text x="97" y="477">Coupe</text><text x="262" y="477">Stocks</text><text x="475" y="477" class="dark">Production</text><text x="694" y="477">Ouvriers</text><text x="891" y="477">Défense</text><text x="1074" y="477">Cœur</text></g>
+</svg>
