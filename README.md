@@ -2,6 +2,20 @@
 
 Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantesque, une souche creuse à agrandir, de l'exploration et de l'automatisation le jour, la défense de la base la nuit. Jouable seul ou à deux sur la même partie (rejoindre et quitter à tout moment).
 
+## [Prototype 3D jouable](prototype/README.md)
+
+Le premier jardin de **Terrier · Les sept notes** est jouable dans un navigateur, en solo ou en duo par code. Explore les sept lieux sans chargement, récupère le bouton, équipe la souche et défends-la de nuit.
+
+Avec Node.js 22 ou 24, depuis la racine du dépôt, lance le serveur puis ouvre [le jeu sur cet ordinateur](http://localhost:3000/).
+
+```sh
+cd prototype
+npm ci
+npm start
+```
+
+Le [guide du prototype](prototype/README.md) détaille les commandes tactiles, le jeu sur deux appareils et la génération du fichier solo hors ligne.
+
 ## Dossier de conception 0.1
 
 [Lire le PDF illustré de 41 pages](conception/Terrier.pdf) · [Consulter la version Markdown](conception/Terrier.md) · [Télécharger le classeur d’équilibrage](conception/Equilibrage.xlsx)
@@ -10,9 +24,9 @@ Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantes
 
 Le dossier décrit le parcours du premier jour, les sept régions, les ateliers, la défense nocturne, la coopération Android et iOS, les choix artistiques et techniques et le plan de production. La [maquette de la souche](conception/souche.svg) illustre la gestion du potager à deux.
 
-Dans le classeur, modifier les cellules ocre des feuilles **Vagues**, **Bestiaire** et **Atelier**. La feuille **Bilan** compare les sièges en solo et en duo. Les valeurs sont des hypothèses à tester avec le futur prototype.
+Dans le classeur, modifier les cellules ocre des feuilles **Vagues**, **Bestiaire** et **Atelier**. La feuille **Bilan** compare les sièges en solo et en duo. Les valeurs sont des hypothèses de conception. Le prototype reprend les deux vagues du premier palier.
 
-Les deux illustrations de conception ont été générées pour ce dossier. Le projet est au stade de la conception. Il ne contient pas encore d’application jouable.
+Les deux illustrations de conception ont été générées pour ce dossier.
 
 ## Cahier des charges et références internes
 

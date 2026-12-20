@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#183c30">
+<link rel="icon" href="data:,">
+<title>Terrier · Les sept notes</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="world" aria-label="Le jardin en trois dimensions"></canvas>
+<main id="title">
+  <div class="top-tools">
+    <button class="round audio" aria-label="Son" data-icon="sound"></button>
+    <button class="round" id="full" aria-label="Plein écran" data-icon="full"></button>
+  </div>
+  <div class="logo">
+    <svg viewBox="0 0 108 78" class="sprout"><path fill="#679834" stroke="#384c21" stroke-width="4" d="M56 71Q85 61 98 12Q50 12 56 71M53 62Q20 59 7 28Q51 22 53 62"/><path fill="#b9d656" d="M57 63Q60 18 95 15Q85 38 57 63M49 58Q42 29 13 30Z"/><path stroke="#304323" stroke-width="4" fill="none" stroke-linecap="round" d="M51 76Q57 53 81 30M53 68Q48 52 28 41"/></svg>
+    <h1>Terrier</h1>
+    <div class="tag"><i></i>Les sept notes<i></i></div>
+  </div>
+  <div id="play-menu">
+    <button id="play" class="gold" data-icon="play">Jouer</button>
+    <button id="join" data-icon="duo">Rejoindre</button>
+  </div>
+  <div id="version">v0.1</div>
+</main>
+<section id="hud" hidden>
+  <div id="vitals">
+    <div id="face">
+      <svg viewBox="0 0 64 64"><path d="M11 36Q3 24 6 8Q20 10 24 19Q32 17 40 19Q44 10 58 8Q61 24 53 36L59 43Q47 56 32 58Q17 56 5 43Z" fill="currentColor"/><path d="M14 30L10 15L22 24M50 30L54 15L42 24M5 43Q21 39 32 49Q43 39 59 43Q38 72 5 43" fill="#ffecbd"/><g fill="#381f1a"><ellipse cx="22" cy="36" rx="3.3" ry="5"/><ellipse cx="42" cy="36" rx="3.3" ry="5"/><ellipse cx="32" cy="46" rx="4" ry="3"/></g></svg>
+    </div>
+    <div><b id="name">Sureau</b><div class="bar"><i id="life"></i></div><div id="hp"></div></div>
+  </div>
+  <div id="clock"><button id="place"><span data-icon="sun" id="phase"></span><span id="area"></span></button><span id="hour"></span></div>
+  <div class="top-tools">
+    <button id="map" class="round" data-icon="map" aria-label="Carte"></button>
+    <button id="party" class="round" data-icon="duo" aria-label="Groupe"></button>
+    <button id="pause" class="round" data-icon="pause" aria-label="Pause"></button>
+  </div>
+  <div id="stocks"><span data-icon="wood"></span><b id="wood"></b><span data-icon="fiber"></span><b id="fiber"></b><span data-icon="grain"></span><b id="grain"></b></div>
+  <button id="goal"><span data-icon="compass" id="pointer"></span><b></b><small></small></button>
+  <div id="target" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="joystick"><div></div></div>
+  <div id="pad">
+    <button class="round" data-icon="roll" id="dodge" aria-label="Esquive"></button>
+    <button class="round" id="attack" data-icon="sword" aria-label="Attaque"></button>
+    <button class="round gold" id="use"><span id="action"></span><b id="verb"></b></button>
+  </div>
+  <div id="tutorial">ZQSD / WASD &nbsp;·&nbsp; Glisser pour regarder &nbsp;·&nbsp; E pour agir &nbsp;·&nbsp; F pour frapper</div>
+  <div id="hurt"></div>
+</section>
+<div id="shade" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+ <button class="round" id="close" aria-label="Fermer" data-icon="close"></button>
+ <h2 id="heading"></h2>
+ <div id="content"></div>
+</section></div>
+<div id="loading" hidden><div class="seed"></div><b>Le jardin s’éveille…</b></div>
+<script>/*JS*/</script>
+</body></html>
