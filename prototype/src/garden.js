@@ -3,7 +3,7 @@ import { daisy, mushroom, underbrush } from './botany.js'
 import { finish, outdoors, common } from './surfaces.js'
 import * as T from 'three'
 import { Model, TAU, attach, button } from './models.js'
-import { home, height, packet, nest, clip, trees, sites, rng, lake, dist } from './world.js'
+import { home, height, packet, nest, shore, clip, trees, sites, rng, lake, dist } from './world.js'
 const random = rng(731)
 const wood = 0x8e4822,
   honey = 0xc27839,
@@ -307,6 +307,7 @@ function vegetation(scene, low) {
         const clear =
           !edge ||
           dist({ x, z }, nest) < 9 ||
+          dist({ x, z }, shore) < 7 ||
           dist({ x, z }, packet) < 5 ||
           dist({ x, z }, home) < 17 ||
           sites.some((s) => dist(s, { x, z }) < 3.6)
@@ -512,6 +513,7 @@ export function garden(scene, low) {
     const prop = attach(scene, m.mesh(), x, height(x, z - 3), z - 3)
     if (id === 0) prop.name = 'thimble'
     if (id === 1) prop.name = 'carrot'
+    if (id === 2) prop.name = 'saucer'
   }
   const setPlants = vegetation(scene, low)
   const setHome = stump(scene)

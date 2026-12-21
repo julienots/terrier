@@ -1,9 +1,13 @@
-import { journal, bellText, lanternText, tip, atlas } from './journal.js'
+import { openChannel } from './duo.js'
+import { journal, bellText, lanternText, basinText, tip, atlas } from './journal.js'
 import { makeView } from './view.js'
 import { icon } from './icons.js'
-import { createGame, tick, idle, act, unplug, notify, restoreGame } from './game.js'
+import { createGame, tick, idle, act, joinPartner, unplug, notify, restoreGame } from './game.js'
 import {
   sites,
+  dock,
+  cork,
+  crossing,
   quest,
   maxHealth,
   totalWaves,
@@ -35,10 +39,11 @@ const button = (id, text, gold = false) =>
   '<button data-cmd="' + id + '" class="' + (gold ? 'gold' : '') + '">' + text + '</button>'
 const android = location.href === 'file:///android_asset/Terrier.html' && !!window.TerrierAndroid
 if (android) {
-  for (const selector of ['#full', '#join', '#party']) show(selector, false)
-  label('#version', 'v0.4 · Android · Solo')
+  show('#full', false)
+  label('#version', 'v0.5 · Android')
+  $('#join').innerHTML = icon('duo') + 'Duo Wi-Fi'
 }
-const online = /^https?:$/.test(location.protocol)
+const online = android || /^https?:$/.test(location.protocol)
 const saveKey = 'terrier.souche.v1'
 let game,
   id = 0,
@@ -381,7 +386,11 @@ function baseMenu() {
 function journalMenu() {
   panel(
     'journal',
-    game.built.heart ? 'Les fils du potager' : 'Le chant du dé',
+    game.built.garden
+      ? 'Le miroir de la mare'
+      : game.built.heart
+        ? 'Les fils du potager'
+        : 'Le chant du dé',
     journal(game, id, button),
     true,
   )
@@ -391,24 +400,27 @@ function mapMenu() {
     'map',
     'Le jardin',
     atlas(game, id) +
+      button('dock', 'Radeau') +
       button('home', 'Vers la souche') +
       button('guide', 'Objectif', true) +
       button('journal', 'Carnet'),
     true,
   )
   $('#atlas').onclick = (e) => {
-    const el = e.target.closest('[data-site],[data-valve],[data-flower],[data-packet]')
+    const el = e.target.closest('[data-site],[data-valve],[data-flower],[data-packet],[data-dock]')
     if (!el) return
     guide =
-      el.dataset.packet != null
-        ? packet
-        : el.dataset.flower != null
-          ? springs[+el.dataset.flower]
-          : el.dataset.valve != null
-            ? valves[+el.dataset.valve]
-            : el.dataset.site === 'home'
-              ? door
-              : sites[+el.dataset.site]
+      el.dataset.dock != null
+        ? dock
+        : el.dataset.packet != null
+          ? packet
+          : el.dataset.flower != null
+            ? springs[+el.dataset.flower]
+            : el.dataset.valve != null
+              ? valves[+el.dataset.valve]
+              : el.dataset.site === 'home'
+                ? door
+                : sites[+el.dataset.site]
     close()
     focusOn(guide)
   }
@@ -423,21 +435,34 @@ function partyMenu() {
     )
     return
   }
-  const text = id
-    ? 'Tu joues Brume dans le jardin de Sureau.'
+  const instructions = android
+    ? 'Sur le deuxième téléphone, ouvre Duo Wi-Fi et saisis ce code. Restez sur le même Wi-Fi privé.'
+    : 'Sur le même serveur, choisis Rejoindre sur le deuxième appareil.'
+  const text = game.duo
+    ? id
+      ? 'Tu joues Brume dans le jardin de Sureau.'
+      : 'Tu héberges la partie. Le jardin reste sur ce téléphone.'
     : code
       ? 'Code de ton jardin<div class="code">' +
-        code +
-        '</div>Sur le même serveur, choisis « Rejoindre » sur le deuxième appareil.'
-      : 'Ouvre ton jardin pour créer un code à six chiffres. Une place est réservée à Brume.'
+        (android ? code.slice(0, 5) + ' ' + code.slice(5, 8) + ' ' + code.slice(8) : code) +
+        '</div>' +
+        instructions
+      : channel
+        ? 'Ouverture du jardin…'
+        : android
+          ? 'Connectez vos deux téléphones au même Wi-Fi privé. Sureau garde le jardin et sa sauvegarde. Brume peut entrer et sortir à tout moment.'
+          : 'Ouvre ton jardin pour créer un code à six chiffres. Une place est réservée à Brume.'
   panel(
     'party',
-    'Jouer à deux',
+    android ? 'Duo Wi-Fi' : 'Jouer à deux',
     '<p>' +
       text +
       '</p>' +
       (game.duo
-        ? '<p>Sureau et Brume sont réunis.</p>' + button('ping', 'Signaler ma position', true)
+        ? '<p>Sureau et Brume sont réunis.</p>' +
+          button('ping', 'Signaler ma position', true) +
+          button('find', id ? 'Voir Sureau' : 'Voir Brume') +
+          (id ? button('exit', 'Quitter le jardin') : '')
         : '') +
       (!id
         ? channel
@@ -450,17 +475,21 @@ function partyMenu() {
 function joinMenu() {
   panel(
     'join',
-    'Rejoindre un jardin',
-    online
-      ? '<p>Saisis le code affiché dans le menu Groupe de l’hôte.</p><input aria-label="Code" maxlength="6" placeholder="000000" inputmode="numeric" autocomplete="off" id="code">' +
+    android ? 'Duo Wi-Fi' : 'Rejoindre un jardin',
+    android
+      ? '<p>Connectez les deux téléphones au même Wi-Fi privé.</p>' +
+          button('invite', 'Héberger mon jardin', true) +
+          '<p class="hint">Ou entre le code à 11 chiffres de ton partenaire.</p><input aria-label="Code" maxlength="13" placeholder="00000 000 000" inputmode="numeric" autocomplete="off" id="code">' +
+          button('connect', 'Rejoindre')
+      : online
+        ? '<p>Saisis le code affiché dans le menu Groupe de l’hôte.</p><input aria-label="Code" maxlength="6" placeholder="000000" inputmode="numeric" autocomplete="off" id="code">' +
           button('connect', 'Rejoindre', true)
-      : '<p>La coopération nécessite le serveur Terrier. Le fichier autonome permet de jouer seul.</p>' +
+        : '<p>La coopération nécessite le serveur Terrier. Le fichier autonome permet de jouer seul.</p>' +
           button('back', 'Retour', true),
   )
 }
 function send(m) {
-  if (channel?.readyState === WebSocket.OPEN && channel.bufferedAmount < 60000)
-    channel.send(JSON.stringify(m))
+  channel?.send(m)
 }
 function disconnect() {
   const ws = channel
@@ -470,15 +499,13 @@ function disconnect() {
   remote = idle
   connecting = false
   if (game && !id) unplug(game)
+  guide = null
 }
 function connect(joinCode) {
-  const ws = new WebSocket(
-    (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/duo',
-  )
-  channel = ws
-  const failure = () => {
+  const failure = (reason) => {
     if (channel !== ws) return
-    if (id) {
+    const wasGuest = !!id
+    if (wasGuest) {
       playing = false
       leavePhoto()
       id = 0
@@ -486,54 +513,73 @@ function connect(joinCode) {
       show('#title', true)
     }
     disconnect()
+    const info =
+      reason === 'version'
+        ? 'Installez la même version du jeu sur les deux appareils.'
+        : reason === 'wifi'
+          ? 'Connecte ce téléphone à un réseau Wi-Fi privé avec IPv4, puis réessaie.'
+          : android
+            ? 'Vérifie le code, la place libre et le Wi-Fi. Les réseaux invités peuvent bloquer les échanges entre téléphones.'
+            : 'Vérifie le code, la connexion et la place disponible chez l’hôte.'
     panel(
       'error',
-      'Groupe fermé',
-      '<p>Vérifie le code, la connexion et la place disponible chez l’hôte.</p>' +
-        button('back', 'Retour', true),
+      wasGuest ? 'Groupe fermé' : 'Connexion impossible',
+      '<p>' +
+        info +
+        '</p>' +
+        (joinCode ? button('retry', 'Réessayer', true) : '') +
+        button('back', 'Retour', !joinCode),
     )
   }
-  ws.onopen = () => send(joinCode ? { type: 'join', code: joinCode } : { type: 'host' })
-  ws.onmessage = (event) => {
-    if (channel !== ws) return
-    const m = JSON.parse(event.data)
-    if (m.type === 'code') {
-      code = m.code
-      if (dialog === 'party') partyMenu()
-    }
-    if (m.type === 'refused') failure()
-    if (m.type === 'connected') {
-      game.duo = true
-      remote = idle
-      notify(game, 'Brume a rejoint le jardin', 660)
-      if (dialog === 'party') partyMenu()
-    }
-    if (m.type === 'left') {
-      unplug(game)
-      remote = idle
-      notify(game, 'Brume est partie')
-      if (dialog === 'party') partyMenu()
-    }
-    if (m.type === 'state' && joinCode && m.game?.version === 3) {
-      game = m.game
-      if (connecting) {
-        id = 1
-        enter()
+  const ws = openChannel(
+    android,
+    joinCode,
+    (m) => {
+      if (m.type === 'code') {
+        code = m.code
+        if (dialog === 'party') partyMenu()
       }
-    }
-    if (m.type === 'input' && m.data && game.duo) {
-      remote = m.data
-      remoteAt = performance.now()
-    }
-    if (m.type === 'action' && game.duo) {
-      act(game, 1, m.what)
-      if (dialog === 'base') baseMenu()
-    }
-  }
-  ws.onclose = failure
-  setTimeout(() => {
-    if (channel === ws && (connecting || (!joinCode && !code))) failure()
-  }, 10000)
+      if (m.type === 'connected') {
+        joinPartner(game)
+        remote = idle
+        notify(game, 'Brume a rejoint le jardin', 660)
+        send({ type: 'state', game })
+        if (dialog === 'party') close()
+      }
+      if (m.type === 'left') {
+        unplug(game)
+        if (guide === game.players[1]) guide = null
+        remote = idle
+        notify(game, 'Brume est partie')
+        if (dialog === 'party') partyMenu()
+      }
+      if (m.type === 'state' && joinCode && m.game?.version === 4) {
+        if (guide && guide === game?.boat) guide = m.game.boat
+        game = m.game
+        if (connecting) {
+          id = 1
+          send({ type: 'input', data: idle })
+          enter()
+        }
+      }
+      if (m.type === 'input' && m.data && game.duo) {
+        remote = m.data
+        remoteAt = performance.now()
+      }
+      if (m.type === 'action' && game.duo) {
+        act(game, 1, m.what)
+        if (dialog === 'base') baseMenu()
+      }
+    },
+    failure,
+  )
+  channel = ws
+  setTimeout(
+    () => {
+      if (channel === ws && (connecting || (!joinCode && !code))) failure()
+    },
+    android ? 20000 : 10000,
+  )
 }
 function command(what) {
   const p = game.players[id]
@@ -562,6 +608,7 @@ function command(what) {
 function use() {
   const choice = interaction(game, id)
   if (choice[0] === 'base') baseMenu()
+  else if (choice[0] === 'basin') panel('basin', 'Le miroir de la mare', basinText(game, id, button))
   else if (choice[0] === 'lantern')
     panel('lantern', 'Le fanal du potager', lanternText(game, id, button))
   else if (choice[0] === 'bell') panel('bell', 'Le dé à coudre', bellText(game, id, button))
@@ -571,6 +618,11 @@ function use() {
       tracking = true
     }
     command('use')
+    if (['handle', 'boat', 'mirror', 'land'].includes(choice[0])) {
+      guide = null
+      if (choice[0] === 'boat') focusOn(game.boat.mirror ? sites[2] : cork)
+      if (choice[0] === 'mirror') focusOn(sites[2])
+    }
     if (choice[0] === 'ribbon') focusOn(launchFlower)
     if (choice[0] === 'cut' && !id && game.boss) focusOn(quest(game, game.players[id])[1])
   }
@@ -601,6 +653,16 @@ $('#content').onclick = (e) => {
   if (cmd === 'screen') fullscreen()
   if (cmd === 'audio') soundToggle()
   if (cmd === 'exit') menu()
+  if (cmd === 'invite' && !playing && android) {
+    start().then(() => {
+      if (playing && !channel) {
+        draw(0)
+        hud(performance.now())
+        connect()
+        partyMenu()
+      }
+    })
+  }
   if (cmd === 'host' && !channel) {
     connect()
     partyMenu()
@@ -608,6 +670,11 @@ $('#content').onclick = (e) => {
   if (cmd === 'stop') {
     disconnect()
     partyMenu()
+  }
+  if (cmd === 'retry') joinMenu()
+  if (cmd === 'find' && game.duo) {
+    close()
+    focusOn(game.players[1 - id])
   }
   if (cmd === 'ping') {
     command('ping')
@@ -622,7 +689,7 @@ $('#content').onclick = (e) => {
     close()
     focusOn(destination()[1])
   }
-  if (cmd === 'summon' || cmd === 'weave') {
+  if (cmd === 'summon' || cmd === 'weave' || cmd === 'buzz') {
     command(cmd)
     if (game.boss) {
       save()
@@ -630,8 +697,14 @@ $('#content').onclick = (e) => {
       tracking = true
       close()
       focusOn(quest(game, game.players[id])[1])
-    } else if (cmd === 'weave') panel('lantern', 'Le fanal du potager', lanternText(game, id, button))
+    } else if (cmd === 'buzz') panel('basin', 'Le miroir de la mare', basinText(game, id, button))
+    else if (cmd === 'weave') panel('lantern', 'Le fanal du potager', lanternText(game, id, button))
     else panel('bell', 'Le dé à coudre', bellText(game, id, button))
+  }
+  if (cmd === 'dock') {
+    guide = game.boat.crew.length || !game.boat.released ? dock : game.boat
+    close()
+    focusOn(guide)
   }
   if (cmd === 'home' || cmd === 'guide') {
     guide = cmd === 'home' ? door : null
@@ -647,11 +720,17 @@ $('#content').onclick = (e) => {
         button('back', 'Annuler', true) +
         button('confirm', 'Recommencer'),
     )
-  if (cmd === 'confirm') start(true)
+  if (cmd === 'confirm') {
+    disconnect()
+    start(true)
+  }
   if (cmd === 'connect') {
-    const v = $('#code').value.trim()
-    if (!/^\d{6}$/.test(v)) {
-      label('#content p', 'Le code contient six chiffres.')
+    const v = $('#code').value.replace(/\s/g, '')
+    if (!(android ? /^\d{11}$/ : /^\d{6}$/).test(v)) {
+      label(
+        '#content p',
+        android ? 'Le code Wi-Fi contient 11 chiffres.' : 'Le code contient six chiffres.',
+      )
       return
     }
     start(false, v)
@@ -691,6 +770,9 @@ $('#map').onclick = mapMenu
 $('#journal').onclick = journalMenu
 $('#place').onclick = mapMenu
 $('#party').onclick = partyMenu
+$('#mate').onclick = () => {
+  if (game.duo) focusOn(game.players[1 - id])
+}
 $('#full').onclick = fullscreen
 $('.audio').onclick = soundToggle
 $('#goal').onclick = () => focusOn(destination()[1])
@@ -821,8 +903,12 @@ function destination() {
   const p = game.players[id]
   if (guide && isNear(p, guide, springs.includes(guide) ? 1.5 : 1.8)) guide = null
   if (isNight(game)) return objective(game, p)
-  if (game.ping && game.duo) return ['Signal du duo', game.ping]
-  if (guide) return [guide.name || 'La souche', guide]
+  if (game.boat.crew.includes(id)) {
+    if (!game.boat.mirror || (game.built.garden && !game.boat.cleared)) return crossing(game, p)
+    return ['Ponton', dock]
+  }
+  if (game.ping && game.duo && game.ping.id !== id) return ['Signal du duo', game.ping]
+  if (guide) return [guide === game.boat ? 'Radeau' : guide.name || 'La souche', guide]
   return tracking ? quest(game, p) : objective(game, p)
 }
 let keyBefore = '',
@@ -838,10 +924,21 @@ function hud(now) {
       focusOn(quest(game, game.players[id])[1])
     }
   }
+  show('#mate', game.duo)
+  if (game.duo) {
+    const partner = game.players[1 - id]
+    label('#mate b', (id ? 'Sureau' : 'Brume') + ' · ' + Math.ceil(dist(p, partner)) + ' H')
+    $('#mate i').style.width = partner.hp + '%'
+    $('#mate span').style.transform =
+      'rotate(' + (Math.atan2(partner.x - p.x, p.z - partner.z) + yaw) + 'rad)'
+  }
   show('#guardian', inHunt)
   if (game.boss) {
     const b = game.boss
-    label('#guardian b', b.kind === 'weaver' ? 'La Fileuse' : 'La Baveuse')
+    label(
+      '#guardian b',
+      b.kind === 'hornet' ? 'Bourdon noir' : b.kind === 'weaver' ? 'La Fileuse' : 'La Baveuse',
+    )
     label('#guardian span', Math.ceil(b.hp) + ' / ' + b.max)
     label('#guardian small', tip(b))
     $('#guardian i').style.width = (100 * b.hp) / b.max + '%'
@@ -858,13 +955,21 @@ function hud(now) {
       }
     }
   }
-  $('#journal').classList.toggle('spark', !game.plot.cleared)
+  $('#journal').classList.toggle('spark', !game.boat.cleared)
   const phase = night ? 1 : 0
   if (lastPhase !== phase) {
     $('#phase').innerHTML = icon(night ? 'moon' : 'sun')
     lastPhase = phase
   }
-  label('#area', nearest(p, sites).name)
+  const seat = game.boat.crew.indexOf(id)
+  label(
+    '#area',
+    seat === 0
+      ? 'Pilote · ' + (game.boat.paddling ? 'Duo' : 'Radeau')
+      : seat === 1
+        ? 'Rame au joystick'
+        : nearest(p, sites).name,
+  )
   const mins = Math.floor(game.time / 60),
     secs = Math.floor(game.time % 60)
       .toString()
@@ -905,7 +1010,13 @@ function hud(now) {
     label('#target', Math.ceil(d) + ' H')
   }
   const [action, verb] = interaction(game, id)
-  const key = verb === 'Planer' || verb === 'Replier' || verb === 'Décoller' ? 'leaf' : action
+  const key = ['handle', 'land', 'recall'].includes(action)
+    ? 'boat'
+    : ['basin', 'reflect'].includes(action)
+      ? 'mirror'
+      : verb === 'Planer' || verb === 'Replier' || verb === 'Décoller'
+        ? 'leaf'
+        : action
   if (keyBefore !== key) {
     $('#action').innerHTML = icon(key)
     keyBefore = key

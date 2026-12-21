@@ -2,9 +2,13 @@
 
 Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantesque, une souche creuse à agrandir, de l'exploration et de l'automatisation le jour, la défense de la base la nuit. Jouable seul ou à deux sur la même partie (rejoindre et quitter à tout moment).
 
-## [Prototype 3D jouable · 0.4](prototype/README.md)
+## [Prototype 3D jouable · 0.5](prototype/README.md)
 
-[**Installer Terrier sur Android**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.4.0.apk) · [Guide Android](prototype/android/README.md)
+[**Installer Terrier sur Android**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.5.0.apk) · [Guide Android](prototype/android/README.md)
+
+**Duo sur Android** — Installez l’APK sur les deux téléphones et connectez-les au même Wi-Fi privé. À l’accueil, ouvrez **Duo Wi-Fi**. Choisis **Héberger mon jardin** sur le premier téléphone. Sur l’autre, entre les 11 chiffres affichés et touche **Rejoindre**. La partie reste sauvegardée chez l’hôte.
+
+![Sureau et Brume à bord de la feuille-radeau](prototype/captures/radeau.jpg)
 
 Le premier jardin de **Terrier · Les sept notes** est jouable dans un navigateur, en solo ou en duo par code. Explore les sept lieux sans chargement, récupère le bouton, équipe la souche et défends-la de nuit.
 
@@ -15,6 +19,8 @@ Dans **Pause**, choisis la qualité visuelle du jardin ou passe en **Mode photo*
 Touche le livre doré ou appuie sur **J** pour commencer **Le chant du dé**. Ouvre les deux vannes, attire la Baveuse contre le dé et améliore le Cœur de la souche après un siège réussi. Une fois la samare débloquée, les fleurs orange permettent de survoler le jardin.
 
 Après le Cœur II, ouvre le carnet pour suivre **Les fils du potager**. Tire le ruban du sachet, décolle vers la pince de zinc et allume le fanal pour défier la Fileuse. La victoire débloque la culture des graines à la souche.
+
+Dans **Carte → Radeau**, repère le ponton de la mare. Le premier à bord pilote et le second peut ramer. Récupère le miroir du bouchon flottant. Une fois le potager construit, le Bourdon noir t’attend au sud de la mare.
 
 Avec Node.js 22 ou 24, depuis la racine du dépôt, lance le serveur puis ouvre [le jeu sur cet ordinateur](http://localhost:3000/).
 

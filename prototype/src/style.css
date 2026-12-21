@@ -988,3 +988,43 @@ h1 {
     max-width: 90vw;
   }
 }
+
+#mate {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--top) + 60px);
+  pointer-events: auto;
+  height: auto;
+  padding: 7px 12px;
+  background: #10251cdd;
+  color: #c8edff;
+  border: 1px solid #82c5cd;
+  font-size: 13px;
+  gap: 8px;
+}
+#mate .bar {
+  width: 100%;
+  height: 4px;
+  margin: 3px 0 0;
+}
+#mate i {
+  background: #84e4e6;
+}
+#mate span {
+  display: flex;
+  font-size: 15px;
+}
+#content input#code,
+.code {
+  font-size: clamp(18px, 4.8vw, 25px);
+  letter-spacing: 0.105em;
+  width: 92%;
+  margin: 12px auto;
+}
+@media (max-height: 520px), (max-width: 600px) {
+  #mate {
+    top: calc(var(--top) + 51px);
+    font-size: 11px;
+    padding: 5px 10px;
+  }
+}

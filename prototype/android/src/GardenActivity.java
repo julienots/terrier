@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Base64;
@@ -24,13 +29,17 @@ import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import org.json.JSONObject;
 
-/** Single-origin, offline player. Only the HTML shipped in this APK is trusted. */
+/** Local WebView with a native LAN transport. Only the HTML shipped in this APK is trusted. */
 public final class GardenActivity extends Activity {
     private static final String GAME = "file:///android_asset/Terrier.html";
     private static final int EXPORT_PNG = 42;
     private WebView garden;
     private byte[] nextImage;
+    private final Bridge bridge = new Bridge();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -58,7 +67,7 @@ public final class GardenActivity extends Activity {
                 return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
             }
         });
-        garden.addJavascriptInterface(new Photos(), "TerrierAndroid");
+        garden.addJavascriptInterface(bridge, "TerrierAndroid");
         setContentView(garden);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -108,6 +117,7 @@ public final class GardenActivity extends Activity {
 
     @Override protected void onDestroy() {
         garden.removeJavascriptInterface("TerrierAndroid");
+        bridge.stop();
         ((android.view.ViewGroup) garden.getParent()).removeView(garden);
         garden.destroy();
         super.onDestroy();
@@ -117,8 +127,70 @@ public final class GardenActivity extends Activity {
         runOnUiThread(() -> Toast.makeText(this, text, Toast.LENGTH_SHORT).show());
     }
 
-    // Only the Android document picker can supply a destination. No storage permission.
-    public final class Photos {
+    @SuppressWarnings("deprecation")
+    private InetAddress wifiAddress() {
+        ConnectivityManager manager = getSystemService(ConnectivityManager.class);
+        for (Network network : manager.getAllNetworks()) {
+            NetworkCapabilities caps = manager.getNetworkCapabilities(network);
+            if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) continue;
+            LinkProperties props = manager.getLinkProperties(network);
+            if (props == null) continue;
+            for (LinkAddress link : props.getLinkAddresses()) {
+                InetAddress ip = link.getAddress();
+                if (ip instanceof Inet4Address && ip.isSiteLocalAddress()) return ip;
+            }
+        }
+        return null;
+    }
+
+    public final class Bridge {
+        private volatile int generation;
+        private volatile GardenLink link;
+
+        private void event(int session, String kind, String data) {
+            // The page treats peer data strictly as JSON, never as JavaScript.
+            String js = "window.terrierDuo(" + session + "," + JSONObject.quote(kind) + ","
+                    + JSONObject.quote(data) + ")";
+            runOnUiThread(() -> {
+                if (generation == session && !isDestroyed() && !isFinishing()) garden.evaluateJavascript(js, null);
+            });
+        }
+
+        @JavascriptInterface public synchronized void openDuo(int session, String code) {
+            stop();
+            if (code == null || !(code.isEmpty() || code.matches("[0-9]{11}"))) return;
+            generation = session;
+            new Thread(() -> {
+                InetAddress address;
+                try { address = wifiAddress(); }
+                catch (SecurityException ex) { address = null; }
+                GardenLink next = new GardenLink(address, (kind, data) -> event(session, kind, data));
+                synchronized (this) {
+                    if (generation != session) return;
+                    link = next;
+                }
+                next.run(code);
+            }, "TerrierDuo").start();
+        }
+
+        @JavascriptInterface public void sendDuo(int session, String data) {
+            GardenLink current = link;
+            if (current != null && generation == session) current.send(data);
+        }
+
+        @JavascriptInterface public synchronized void closeDuo(int session) {
+            if (generation == session) stop();
+        }
+
+        synchronized void stop() {
+            generation = 0;
+            GardenLink old = link;
+            link = null;
+            if (old != null) old.close();
+        }
+
+        // Only the Android document picker can supply a destination. No storage permission.
         @JavascriptInterface public void savePng(String data) {
             final String prefix = "data:image/png;base64,";
             if (data == null || !data.startsWith(prefix) || data.length() > 16000000) {

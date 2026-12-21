@@ -1,6 +1,8 @@
 import {
   newGuardian,
   newWeaver,
+  newHornet,
+  reflect,
   cutThread,
   resizeGuardian,
   advanceGuardian,
@@ -9,6 +11,7 @@ import {
 } from './guardian.js'
 import {
   door,
+  mooring,
   maxHealth,
   totalWaves,
   isSpring,
@@ -51,7 +54,17 @@ function player(x) {
 }
 export function createGame() {
   return {
-    version: 3,
+    version: 4,
+    boat: {
+      ...mooring,
+      angle: Math.PI / 2,
+      crew: [],
+      released: false,
+      mirror: false,
+      cleared: false,
+      paddling: false,
+      speed: 0,
+    },
     plot: { ribbon: false, clip: false, cleared: false, growth: 0 },
     valves: [false, false],
     purified: false,
@@ -80,8 +93,8 @@ export function createGame() {
   }
 }
 export function restoreGame(data) {
-  if (![1, 2, 3].includes(data?.version) || data.players?.length !== 2) return
-  const g = { ...createGame(), ...data, version: 3 }
+  if (![1, 2, 3, 4].includes(data?.version) || data.players?.length !== 2) return
+  const g = { ...createGame(), ...data, version: 4 }
   // Keep the old note and home, even when upgrading an existing garden.
   g.players = g.players.map((p) => ({ ...player(p.x), ...p }))
   unplug(g)
@@ -92,10 +105,65 @@ export function notify(g, msg, tone = 0) {
   g.signal++
   g.last = { msg, tone }
 }
+export function joinPartner(g) {
+  const [host, guest] = g.players
+  g.duo = true
+  if (!g.visited) {
+    Object.assign(guest, { x: host.x, z: host.z, angle: host.angle })
+    move(guest, Math.cos(host.angle) * 1.6, -Math.sin(host.angle) * 1.6)
+    g.visited = true
+  }
+  resizeGuardian(g)
+}
 export function unplug(g) {
   g.duo = false
+  disembark(g, 1)
+  g.ping = null
   resizeGuardian(g)
   g.button.held = g.button.held.filter((id) => id !== 1)
+}
+function disembark(g, id) {
+  const b = g.boat
+  if (!b.crew.includes(id)) return
+  const p = g.players[id]
+  b.crew = b.crew.filter((v) => v !== id)
+  b.speed = 0
+  b.paddling = false
+  move(p, 2 * Math.cos(b.angle), -2 * Math.sin(b.angle))
+}
+function navigate(g, inputs, dt) {
+  const b = g.boat
+  if (!b.crew.length) return
+  const [pilot, mate] = b.crew
+  const { dx, dz } = inputs[pilot] || idle,
+    row = inputs[mate] || idle
+  b.paddling = mate !== undefined && Math.hypot(row.dx, row.dz) > 0.15
+  const power = Math.min(1, Math.hypot(dx, dz)) || 0
+  if (power > 0.05) {
+    const delta = Math.atan2(dx, dz) - b.angle
+    const turn = (Math.PI * dt) / 2
+    b.angle += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -turn, turn)
+  }
+  b.speed += (power * (b.paddling ? 5 : 3) - b.speed) * Math.min(1, dt * 9)
+  const x = Math.sin(b.angle),
+    z = Math.cos(b.angle)
+  b.x += x * dt * b.speed
+  b.z += z * dt * b.speed
+  const radius = lake(b.x, b.z)
+  if (radius > 5.95) {
+    b.x = 26 + ((b.x - 26) * 5.95) / radius
+    b.z = 17 + ((b.z - 17) * 5.95) / radius
+  }
+  b.crew.forEach((v, i) => {
+    const forward = i ? -0.59 : 0.59,
+      side = i ? 0.44 : -0.44
+    Object.assign(g.players[v], {
+      x: b.x + x * forward + z * side,
+      z: b.z + z * forward - x * side,
+      angle: b.angle,
+      speed: 0,
+    })
+  })
 }
 function aim(p, target) {
   p.angle = Math.atan2(target.x - p.x, target.z - p.z)
@@ -121,13 +189,14 @@ function shoot(g, p, target, v) {
 export function act(g, id, what) {
   const p = g.players[id]
   if (!p || (id && !g.duo) || p.down > 0 || typeof what !== 'string') return
+  if (g.boat.crew.includes(id) && (what === 'jump' || what === 'dodge')) return
   if (what === 'attack') {
     if (p.cool > 0 || g.button.held.includes(id)) return
     p.cool = 0.45
     p.hit = 0.32
     const e = g.boss || nearest(p, g.enemies)
     if (g.boss && protectedByShell(g.boss)) return
-    if (e && isNear(p, e, 2.85)) {
+    if (e && isNear(p, e, 2.85) && !(e.kind === 'hornet' && e.y > 1.4)) {
       aim(p, e)
       damage(g, e, g.notes.length === 7 ? 24 : 12)
     } else if (e && isNear(p, e, 16) && g.bag.grain) {
@@ -137,7 +206,10 @@ export function act(g, id, what) {
   } else if (what === 'dodge' && p.dash === 0 && !g.button.held.includes(id)) {
     if (
       g.boss &&
-      (g.boss.state === 'windup' || g.boss.state === 'charge' || g.boss.state === 'leap') &&
+      (g.boss.state === 'windup' ||
+        g.boss.state === 'charge' ||
+        g.boss.state === 'leap' ||
+        g.boss.state === 'dive') &&
       p.speed < 0.05
     )
       p.angle = g.boss.angle + ((id ? -1 : 1) * Math.PI) / 2
@@ -184,12 +256,61 @@ export function act(g, id, what) {
     g.boss = newGuardian()
     resizeGuardian(g)
     notify(g, 'Attire sa charge contre le dé !', 196)
+  } else if (
+    what === 'buzz' &&
+    !id &&
+    !isNight(g) &&
+    g.built.garden &&
+    g.boat.mirror &&
+    !g.boat.cleared &&
+    !g.button.held.length &&
+    isNear(p, sites[2]) &&
+    !p.y
+  ) {
+    g.time = 720
+    g.boss = newHornet()
+    resizeGuardian(g)
+    aim(p, g.boss)
+    notify(g, 'Esquive trois piqués, puis tourne le miroir !', 220)
   } else if (what === 'ping') {
-    g.ping = { x: p.x, z: p.z, t: 12 }
+    g.ping = { x: p.x, z: p.z, t: 12, id }
     notify(g, (id ? 'Brume' : 'Sureau') + ' t’appelle', 660)
   } else if (what === 'use') {
     const [key, , k] = interaction(g, id)
     if (key === 'jump') act(g, id, key)
+    const boat = g.boat
+    if (key === 'handle') {
+      boat.released = true
+      notify(g, 'Radeau détaché ! Monte à bord.', 659)
+    }
+    if (key === 'recall') {
+      Object.assign(boat, mooring, { angle: Math.PI / 2 })
+      notify(g, 'Radeau au ponton', 392)
+    }
+    if (key === 'boat') {
+      boat.crew.push(id)
+      p.dash = 0
+      navigate(g, [], 0)
+      notify(
+        g,
+        id === boat.crew[0]
+          ? 'Pilote · Dirige la feuille au joystick'
+          : 'À deux ! Le passager rame au joystick.',
+        587,
+      )
+    }
+    if (key === 'land') {
+      disembark(g, id)
+      notify(g, boat.crew.length ? 'Le renard à bord prend la barre.' : 'À pied !', 330)
+    }
+    if (key === 'mirror') {
+      boat.mirror = true
+      notify(g, 'Miroir récupéré ! Rejoins la soucoupe au sud.', 880)
+    }
+    if (key === 'reflect') {
+      reflect(g.boss)
+      notify(g, 'Ébloui ! Frappe maintenant.', 880)
+    }
     if (key === 'ribbon') {
       g.plot.ribbon = true
       notify(g, 'Décolle sur la fleur orange et lâche le joystick.', 660)
@@ -279,8 +400,26 @@ function wave(g) {
   notify(g, 'Siège  ·  Vague ' + ++g.wave + ' sur ' + totalWaves(g), 165)
 }
 function endHunt(g, won) {
+  const hornet = g.boss.kind === 'hornet'
   const weaver = g.boss.kind === 'weaver'
   g.boss = null
+  if (hornet) {
+    if (won) {
+      g.boat.cleared = true
+      if (!g.notes.includes(2)) g.notes.push(2)
+      g.bag.grain += 18
+      g.bag.humus = (g.bag.humus || 0) + 6
+    }
+    resetDay(g)
+    notify(
+      g,
+      won
+        ? 'Mare libérée  ·  +18 graines  ·  +6 humus'
+        : 'Le Bourdon s’éloigne. Le miroir reste en place.',
+      won ? 880 : 147,
+    )
+    return
+  }
   if (weaver) {
     if (won) {
       g.plot.cleared = true
@@ -337,6 +476,7 @@ export function tick(g, inputs, dt) {
   g.time += dt
   if (g.ping && (g.ping.t -= dt) <= 0) g.ping = null
   for (const key in g.taken) if ((g.taken[key] -= dt) <= 0) delete g.taken[key]
+  navigate(g, inputs, dt)
   for (const [id, p] of players.entries()) {
     for (const k of ['cool', 'dash', 'inv', 'hit', 'down']) p[k] = Math.max(0, p[k] - dt)
     if (!p.hp) {
@@ -344,6 +484,7 @@ export function tick(g, inputs, dt) {
       if (p.down === 0) Object.assign(p, player(door.x + id), { z: door.z + 1, inv: 3 })
       continue
     }
+    if (g.boat.crew.includes(id)) continue
     const input = inputs[id] || idle
     let dx = clamp(Number(input.dx) || 0, -1, 1),
       dz = clamp(Number(input.dz) || 0, -1, 1)

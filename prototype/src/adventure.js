@@ -1,3 +1,4 @@
+import { mare } from './mare.js'
 import { potager } from './potager.js'
 import * as T from 'three'
 import { Model, attach, TAU, vec } from './models.js'
@@ -281,6 +282,7 @@ function baveuse() {
 }
 
 export function adventure(scene, avatars, glow, shadow) {
+  const updateMare = mare(scene, glow, shadow)
   const updatePotager = potager(scene, glow, shadow)
   const flowers = springs.map((pt) => {
     const m = attach(scene, flower(), pt.x, floor(pt.x, pt.z), pt.z)
@@ -360,8 +362,9 @@ export function adventure(scene, avatars, glow, shadow) {
         s.position.set(sin(a) * 0.67, 0.63 + ((j * 0.36 + t) % 2.18), cos(a) * 0.67)
       })
     })
+    updateMare(g, p, t)
     updatePotager(g, p, t, houseVisible)
-    const b = g.boss?.kind === 'weaver' ? null : g.boss
+    const b = g.boss?.kind ? null : g.boss
     boss.visible = pad.visible = !!b
     arrows.visible = danger.visible = b?.state === 'windup'
     if (!b) return

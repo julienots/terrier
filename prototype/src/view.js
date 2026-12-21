@@ -92,7 +92,7 @@ export function makeView(canvas) {
   window.addEventListener('resize', resize)
   const updateGarden = garden(scene, low),
     house = scene.getObjectByName('stump'),
-    obstacles = ['thimble', 'carrot'].map((name) => scene.getObjectByName(name))
+    obstacles = ['thimble', 'carrot', 'saucer'].map((name) => scene.getObjectByName(name))
   const avatars = [attach(scene, fox(false)), attach(scene, fox(true))]
   const shadowMat = new T.MeshBasicMaterial({
     transparent: true,
@@ -232,7 +232,7 @@ export function makeView(canvas) {
       m.children[0].position.y = 1.09 + 0.13 * Math.cos(i + clock * 3)
     })
     gems.forEach((m, i) => {
-      m.visible = i > 1 && !g.notes.includes(i)
+      m.visible = i > 2 && !g.notes.includes(i)
       m.rotation.y = clock * 1.24
       m.position.y = height(m.position.x, m.position.z) + 1.6 + 0.24 * Math.sin(clock * 2)
     })
@@ -245,7 +245,9 @@ export function makeView(canvas) {
         sh = characterShadows[i]
       sh.visible = m.visible = i === 0 || g.duo
       if (!m.visible) return
-      const floorY = floor(p.x, p.z)
+      const aboard = g.boat.crew.includes(i)
+      const floorY = aboard ? -0.12 + 0.026 * Math.sin(clock * 2) : floor(p.x, p.z)
+      if (aboard) sh.visible = false
       sh.position.set(p.x, floorY + 0.053, p.z)
       m.position.set(p.x, floorY, p.z)
       m.rotation.z = p.down ? 1.39 : 0
@@ -275,9 +277,15 @@ export function makeView(canvas) {
     flight += ((player.glide ? 1 : 0) - flight) * alpha
     combat += ((g.boss ? 1 : 0) - combat) * alpha
     const suspended = g.boss?.kind === 'weaver' && ['reel', 'web', 'fall'].includes(g.boss.state)
-    overhead += ((suspended ? g.boss.y : 0) - overhead) * alpha
+    overhead +=
+      ((g.boss?.kind === 'hornet' ? g.boss.y * 0.68 : suspended ? g.boss.y : 0) - overhead) * alpha
     lift += (player.y - lift) * Math.min(1, alpha * 1.9)
-    const reach = zoom ? zoom : (innerWidth < innerHeight ? 5.65 : 5.38) + 3 * flight + 3.7 * combat
+    const reach = zoom
+      ? zoom
+      : (innerWidth < innerHeight ? 5.65 : 5.38) +
+        3 * flight +
+        3.7 * combat +
+        (g.boat.crew.includes(id) ? 2.4 : 0)
     const target = vec(
       player.x,
       level + (zoom ? 1.34 + player.y : 1.52 + overhead * 0.89 + lift * (0.32 + 0.65 * flight)),
@@ -292,7 +300,7 @@ export function makeView(canvas) {
     let distance = reach
     house.visible = true
     // Prevent the camera from crossing the stump or a tree.
-    const huntSite = g.boss?.kind === 'weaver' ? 1 : 0
+    const huntSite = g.boss?.kind === 'hornet' ? 2 : g.boss?.kind === 'weaver' ? 1 : 0
     for (const o of solids) {
       if (o === landmarks[huntSite] && g.boss && dist(player, o) < 8) continue
       if (dist(player, o) > o.r + reach) continue

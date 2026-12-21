@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { fullyOpen, quest, sites, valves, springs, packet, nearest, isNight } from './world.js'
+import { fullyOpen, quest, sites, valves, springs, packet, dock, nearest, isNight } from './world.js'
 import { protectedByShell } from './guardian.js'
 
 export function journal(g, id, button) {
@@ -59,6 +59,24 @@ export function journal(g, id, button) {
       g.built.garden,
     ],
     [
+      'boat',
+      'Libérer la feuille-radeau',
+      'Sur le ponton à l’ouest de la mare, relève l’anse et monte à bord.',
+      g.boat.released,
+    ],
+    [
+      'mirror',
+      'Récupérer le miroir',
+      'Dirige la feuille vers le bouchon. Le second renard peut ramer au joystick. Prends le miroir puis descends.',
+      g.boat.mirror,
+    ],
+    [
+      'sword',
+      'Éblouir le Bourdon noir',
+      'À la soucoupe, lance le duel après la construction du potager. Esquive trois piqués, tourne le miroir et attaque.',
+      g.boat.cleared,
+    ],
+    [
       'note',
       'Réunir les sept notes',
       g.notes.length === 7
@@ -67,11 +85,11 @@ export function journal(g, id, button) {
       g.notes.length === 7,
     ],
   ]
-  if (heart) tasks.splice(0, 4)
+  if (heart) tasks.splice(0, g.built.garden ? 8 : 4)
   const current = tasks.findIndex((t) => !t[3])
   return (
     `<div class="logbook"><div class="paper">
-   <p>${heart ? (g.plot.cleared ? '« Ne laisse pas sécher les mèches. » La note du potager résonne à nouveau.' : 'La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
+   <p>${g.built.garden ? (g.boat.cleared ? 'La mare chante à nouveau. La feuille reste à toi.' : 'Le miroir de la soucoupe dérive sur un bouchon. Ramène-le pour réveiller la mare.') : heart ? (g.plot.cleared ? '« Ne laisse pas sécher les mèches. » La note du potager résonne à nouveau.' : 'La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
    <ol>${tasks.map(([pic, title, info, done], i) => `<li class="${done ? 'done' : i === current ? 'active' : ''}"><span>${done ? '✓' : icon(pic)}</span><div><b>${title}</b><small>${info}</small></div></li>`).join('')}</ol>
    </div><div class="book-actions">` +
     (current === -1
@@ -123,7 +141,41 @@ export function lanternText(g, id, button) {
   )
 }
 
+export function basinText(g, id, button) {
+  if (!g.built.garden || !g.boat.mirror)
+    return (
+      '<p>' +
+      (!g.built.garden
+        ? 'Après la Fileuse, construis ton potager à la souche pour défier le Bourdon noir.'
+        : 'Va au ponton à l’ouest de la mare. Monte sur la feuille et récupère le miroir du bouchon flottant.') +
+      '</p>' +
+      button('track', 'Suivre la quête', true) +
+      button('dock', 'Vers le ponton')
+    )
+  if (g.button.held.length)
+    return '<p>Pose le bouton avant de défier le Bourdon.</p>' + button('back', 'Retour')
+  return (
+    '<p>La souche sera à l’abri pendant le duel.</p><div class="paper"><p>Esquive les trois piqués. Dès que le miroir brille près de la soucoupe, touche Tourner. Le Bourdon tombe cinq secondes. Profites-en pour frapper !</p></div>' +
+    (id
+      ? '<p>Rejoins Sureau au miroir. L’hôte lance la nuit.</p>'
+      : button('buzz', 'Appeler le Bourdon', true)) +
+    button('back', 'Plus tard')
+  )
+}
+
 export function tip(b) {
+  if (b.kind === 'hornet') {
+    if (b.absent > 0) return 'Reviens au miroir · ' + Math.ceil(6 - b.absent) + ' s'
+    if (b.state === 'mirror') return 'Tourne le miroir · ' + Math.ceil(b.left) + ' s'
+    if (b.state === 'stunned') return 'Attaque ! · ' + Math.ceil(b.left) + ' s'
+    if (b.state === 'return') return 'Rejoins le miroir !'
+    return (
+      'Piqué ' +
+      (b.dives + 1) +
+      '/3 · ' +
+      (b.state === 'windup' || b.state === 'dive' ? 'Esquive !' : 'Prépare-toi')
+    )
+  }
   if (b.kind === 'weaver') {
     if (b.absent > 0) return 'Reviens au potager · ' + Math.ceil(6 - b.absent) + ' s'
     if (b.state === 'web' || b.state === 'reel')
@@ -143,7 +195,14 @@ export function atlas(g, id) {
   const dots = sites
     .map((s) => {
       const note = g.notes.includes(s.id)
-      const sigil = s.id === 1 && !g.plot.cleared ? '✧' : note ? '✓' : s.id === 0 ? '♢' : '♪'
+      const sigil =
+        (s.id === 1 && !g.plot.cleared) || (s.id === 2 && !g.boat.cleared)
+          ? '✧'
+          : note
+            ? '✓'
+            : s.id === 0
+              ? '♢'
+              : '♪'
       return `<g data-site="${s.id}" transform="translate(${s.x},${s.z})" style="cursor:pointer">
     <circle r="5.6" fill="#133d31" stroke="#edd598" stroke-width=".55"/>
     <text y="2.3" text-anchor="middle" fill="${note ? '#a6e981' : '#ffce60'}" font-size="7">${sigil}</text>
@@ -183,6 +242,7 @@ export function atlas(g, id) {
   ${dots}
   <g data-site="home" style="cursor:pointer"><circle cx="-3" r="4.3" fill="#80422b"/><text text-anchor="middle" x="-3" y="1.7" fill="#fff3ba" font-size="6">⌂</text></g>
   ${spigots}${flowers}
+  <g data-dock="" transform="translate(${dock.x},${dock.z})" style="cursor:pointer"><circle r="3.9" fill="#125363" stroke="#ffe0a2" stroke-width=".6"/><path d="M-2.8 0h5.6l-1.6 2h-2.4ZM0-3v3h2Z" fill="#ffe2a1"/></g>
   ${g.built.heart && !g.plot.ribbon ? `<g data-packet="" transform="translate(${packet.x},${packet.z})"><circle r="3.3" fill="#b63a28" stroke="#ffe0a2" stroke-width=".6"/><path d="M0 -2v2.5m0 .7v.7" stroke="white" stroke-width=".9"/></g>` : ''}
   ${markers}</svg>
   <p>${nearest(p, sites).name} · ${g.notes.length}/7 notes · ${g.valves.filter(Boolean).length}/2 vannes</p>

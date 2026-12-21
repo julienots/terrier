@@ -1,10 +1,10 @@
 # Terrier · Les sept notes
 
-Prototype 0.4 d’un jeu d’aventure 3D en français. Les sept lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
+Prototype 0.5 d’un jeu d’aventure 3D en français. Les sept lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
 
 ## Jouer sur Android
 
-[**Télécharger l’APK Android en solo**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.4.0.apk) · [Installation et compilation](android/README.md)
+[**Télécharger l’APK Android · solo et duo Wi-Fi**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.5.0.apk) · [Installation et compilation](android/README.md)
 
 ## Lancer le jeu
 
@@ -42,7 +42,7 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 2. À la porte turquoise, ouvrir **Souche** et construire l’établi. Trouver le bouton rouge près des fleurs et le ramener à la porte. L’autre joueur peut saisir la seconde poignée.
 3. Installer le monte-charge et la palissade. Le panier livre 3 graines toutes les 20 secondes. Une tourelle facultative coûte 6 bois et 4 fibres supplémentaires.
 4. Depuis la souche, choisir **Passer à la nuit** ou attendre 12 minutes. Maintenir l’attaque face aux deux vagues. À distance, le personnage tire automatiquement s’il lui reste des graines. À portée de l’aiguille, l’attaque est gratuite.
-5. Retrouver cinq notes près des objets géants. Les deux autres se gagnent en affrontant la Baveuse et la Fileuse. Chaque note enrichit la mélodie. Les sept réunies doublent les dégâts de contact.
+5. Retrouver quatre notes près des objets géants. Gagner les trois autres en affrontant la Baveuse, la Fileuse et le Bourdon noir. Chaque note enrichit la mélodie. Les sept réunies doublent les dégâts de contact.
 
 ## Le chant du dé
 
@@ -68,6 +68,18 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 |---|---|
 | ![La samare suit le vent au-dessus du potager](captures/pince.jpg) | ![La Fileuse suspendue entre les deux bobines](captures/fileuse.jpg) |
 
+## Le miroir de la mare
+
+1. Dès le début, **Carte → Radeau** indique le ponton à l’ouest de la mare. Toucher **Lever** pour détacher la feuille puis **Monter**. Si la feuille est loin et vide, la rappeler au ponton.
+2. Le premier renard à bord pilote au joystick. Le second peut pousser son joystick pour ramer. La vitesse passe de 3 à 5 hauteurs de personnage par seconde. Si le pilote descend ou quitte le groupe, son partenaire prend la barre.
+3. Aller vers le bouchon à l’est. Toucher **Prendre** pour récupérer le miroir puis **Descendre**. Le miroir s’installe près de la soucoupe au sud.
+4. Après la construction du potager à la souche, l’hôte peut appeler le Bourdon noir près de la soucoupe. Le gardien a 480 PV en solo et 720 à deux sur place.
+5. Le cercle rouge marque chaque impact 1,2 seconde à l’avance. Sortir du cercle pour éviter 18 dégâts. Après trois piqués, rejoindre le miroir et toucher **Tourner**. Le Bourdon reste à terre pendant cinq secondes. À mi-vie, seules ces ouvertures permettent de lui faire perdre des PV. À deux, l’un peut faire pivoter le miroir pendant que l’autre attend au point de chute. La victoire rapporte la note de la mare, 18 graines et 6 humus.
+
+| La traversée à deux | Le Bourdon noir |
+|---|---|
+| ![Sureau pilote et Brume peut ramer](captures/radeau.jpg) | ![Le Bourdon survole la rive de la mare](captures/bourdon.jpg) |
+
 ## Commandes
 
 | Action | Téléphone en paysage | Clavier et souris |
@@ -88,16 +100,22 @@ Sur la carte, toucher une note, une goutte, une fleur ou la maison pour orienter
 
 ## Deux appareils
 
+### Deux téléphones Android
+
+Ouvrir **Duo Wi-Fi** sur les deux téléphones connectés au même réseau privé. Le premier choisit **Héberger mon jardin** et le second entre les 11 chiffres puis touche **Rejoindre**. En cours de partie, **Groupe → Créer le code** ouvre aussi le jardin. La flèche sous les boutons de droite indique la direction, la distance et la santé du partenaire. La toucher pour centrer la caméra. Voir le [guide Android](android/README.md) pour les limites réseau et les sauvegardes.
+
+### Deux navigateurs
+
 Les deux navigateurs doivent pouvoir atteindre la même instance du serveur. Sur un Wi-Fi de confiance, ouvrir sur chaque appareil l’adresse locale de l’ordinateur suivie du port 3000. Sur un service hébergé, le relais utilise le même domaine et le chemin WebSocket `/duo`. Un aperçu privé nécessite les droits d’accès correspondants, même si on connaît le code du jardin.
 
 L’hôte lance la partie, ouvre **Groupe** et sélectionne **Créer le code**. Le second joueur choisit **Rejoindre** à l’accueil puis saisit les six chiffres. Il peut revenir avec le même code tant que l’hôte conserve la session ouverte. Le code donne accès au personnage Brume et au stock commun. Le partager uniquement avec son partenaire.
 
 L’hôte simule les deux personnages, les constructions et la nuit. Le serveur transfère les entrées de l’invité et les états calculés par l’hôte. Quitter en tant qu’invité libère la seconde place. Fermer le jeu de l’hôte interrompt la session. La partie reprend depuis la sauvegarde du navigateur de l’hôte, mise à jour toutes les deux secondes et lors d’une sortie normale. Les menus suspendent uniquement le jeu solo.
 
-Les sauvegardes 0.1, 0.2 et 0.3 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les joueurs venant de la version 0.1 ont toujours les deux vannes et le duel à faire, même si la note du dé était déjà acquise. Une note du potager déjà gagnée est conservée. Le duel de la Fileuse reste nécessaire pour débloquer le plan du potager. Les deux joueurs doivent charger la même version du jeu.
+Les sauvegardes 0.1, 0.2, 0.3 et 0.4 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les joueurs venant de la version 0.1 ont toujours les deux vannes et le duel à faire, même si la note du dé était déjà acquise. Les notes du potager et de la mare déjà gagnées sont conservées. Le duel de la Fileuse reste nécessaire pour débloquer le plan du potager. Les deux joueurs doivent charger la même version du jeu.
 
 ## Limites de cette version
 
-Le prototype web utilise Three.js et un petit relais Node.js. Le projet Unity natif, les comptes et sauvegardes cloud, les sacs individuels, la reconnexion automatique et les protections d’un service en production restent à développer. La carte est réduite. La clairière et le potager ont chacun une gardienne. Les cinq autres lieux ont chacun un repère et une note. Leurs gardiens, déplacements spécialisés et chaînes de production sont décrits dans le [dossier de conception](../conception/Terrier.md). Les constructions utilisent des emplacements fixes. Le coût des cordes du Cœur II est inclus dans les 10 fibres.
+Le prototype web utilise Three.js et un petit relais Node.js. Le projet Unity natif, les comptes et sauvegardes cloud, les sacs individuels, la reconnexion automatique et les protections d’un service en production restent à développer. La carte est réduite. La clairière, le potager et la mare ont chacun un gardien. Les quatre autres lieux ont chacun un repère et une note. Leurs gardiens, déplacements spécialisés et chaînes de production sont décrits dans le [dossier de conception](../conception/Terrier.md). Les constructions utilisent des emplacements fixes. Le coût des cordes du Cœur II est inclus dans les 10 fibres.
 
-La couverture vient de l’illustration originale du dossier de conception. Les textures de terrain et d’écorce sont [créditées ici](textures/credits.md). Le jardin, la végétation et les renards sont modélisés en code dans `src/garden.js`, `src/botany.js`, `src/fox.js`, `src/models.js`, `src/adventure.js` et `src/potager.js`. Les effets de lumière, de profondeur et d’eau sont dans `src/view.js`, `src/surfaces.js`, `src/lens.js` et `src/pond.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.
+La couverture vient de l’illustration originale du dossier de conception. Les textures de terrain et d’écorce sont [créditées ici](textures/credits.md). Le jardin, la végétation et les renards sont modélisés en code dans `src/garden.js`, `src/botany.js`, `src/fox.js`, `src/models.js`, `src/adventure.js`, `src/potager.js` et `src/mare.js`. Les effets de lumière, de profondeur et d’eau sont dans `src/view.js`, `src/surfaces.js`, `src/lens.js` et `src/pond.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.

@@ -12,7 +12,7 @@ mkdir -p "$out"
 tmp="$(mktemp -d "$out/pack.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/assets" "$tmp/classes" "$tmp/dex"
-apk="$out/Terrier-0.4.0.apk"
+apk="$out/Terrier-0.5.0.apk"
 (cd .. && npm run build)
 cp ../dist/Terrier.html "$tmp/assets/Terrier.html"
 
@@ -21,7 +21,7 @@ cp ../dist/Terrier.html "$tmp/assets/Terrier.html"
   -A "$tmp/assets" -o "$tmp/app.apk" "$tmp/res.zip"
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 \
   -Xlint:-options -bootclasspath "$platform:$tools/core-lambda-stubs.jar" \
-  -d "$tmp/classes" src/GardenActivity.java
+  -d "$tmp/classes" src/GardenActivity.java src/GardenLink.java
 "$tools/d8" --release --min-api 26 --lib "$platform" --output "$tmp/dex" \
   "$tmp/classes/com/julienots/terrier/"*.class
 (cd "$tmp/dex" && zip -q -X "$tmp/app.apk" classes.dex)

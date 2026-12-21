@@ -1,13 +1,20 @@
+import { openChannel, validState } from './src/duo.js'
+import { leafBoat } from './src/mare.js'
 import { weaver } from './src/potager.js'
 import { Group } from 'three'
 import { Model, resource } from './src/models.js'
 import { mushroom, daisy, underbrush } from './src/botany.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createGame, restoreGame, act, tick, unplug, idle } from './src/game.js'
+import { createGame, restoreGame, act, tick, unplug, joinPartner, idle } from './src/game.js'
 import {
   home,
   door,
+  dock,
+  mooring,
+  cork,
+  shore,
+  lake,
   sites,
   dist,
   interaction,
@@ -85,13 +92,13 @@ test('le départ du second laisse le bouton disponible', () => {
   run(g, 6, { dx: -1, dz: 0 })
   assert.equal(g.button.home, true)
 })
-test('les deux gardiennes protègent leurs notes, les cinq autres restent en libre accès', () => {
+test('trois notes sont protégées et les quatre autres restent en libre accès', () => {
   const g = createGame()
   for (const s of sites) {
     visit(g, s)
     visit(g, s)
   }
-  assert.deepEqual(g.notes, [2, 3, 4, 5, 6])
+  assert.deepEqual(g.notes, [3, 4, 5, 6])
   const p = { x: 0, z: 0 }
   move(p, 60, 0)
   assert.equal(Math.hypot(p.x, p.z), 54)
@@ -160,7 +167,7 @@ test('les anciennes sauvegardes gardent leur note, leur sac et leurs travaux', (
   assert.equal(h.bag.wood, 16)
   assert.ok(h.built.bench)
   assert.deepEqual(h.valves, [false, false])
-  assert.equal(h.version, 3)
+  assert.equal(h.version, 4)
 })
 test('les vannes sont communes, seul l’hôte à portée de la cloche décide de la nuit', () => {
   const g = createGame()
@@ -589,5 +596,195 @@ test('la Fileuse et les mottes ont une géométrie valide à chaque pose', () =>
       if (o.isMesh) checkGeometry(o.geometry)
       assert.ok(o.matrixWorld.elements.every(Number.isFinite))
     })
+  }
+})
+
+test('un jardin 0.4 reprend sans perdre les cultures, le stock ou la place de Sureau', () => {
+  const g = secondChapter()
+  g.version = 3
+  delete g.boat
+  g.plot = { ribbon: true, clip: true, cleared: true, growth: 29 }
+  g.built.garden = true
+  g.bag.humus = 3
+  const h = restoreGame(JSON.parse(JSON.stringify(g)))
+  assert.deepEqual(h.bag, g.bag)
+  assert.deepEqual(h.plot, g.plot)
+  assert.deepEqual(h.players, g.players)
+  assert.equal(quest(h, h.players[0])[1], dock)
+  assert.deepEqual(h.boat.crew, [])
+  assert.equal(h.version, 4)
+})
+test('un passager propulse le radeau, le pilote peut partir et revenir sans perdre le miroir', () => {
+  const g = createGame(),
+    p = g.players[0]
+  Object.assign(p, dock)
+  joinPartner(g)
+  assert.ok(dist(p, g.players[1]) < 2)
+  act(g, 1, 'use')
+  assert.ok(g.boat.released)
+  act(g, 1, 'use')
+  act(g, 0, 'use')
+  assert.deepEqual(g.boat.crew, [1, 0])
+  const forward = { dx: 1, dz: 0 }
+  for (let i = 0; i < 30; i++) tick(g, [forward, forward], 1 / 30)
+  assert.ok(g.boat.paddling && g.boat.speed > 4.99)
+  assert.ok(g.boat.x > mooring.x + 4.4)
+  assert.ok(validState(g))
+  const h = restoreGame(JSON.parse(JSON.stringify(g)))
+  assert.deepEqual(h.boat.crew, [0])
+  const x = g.boat.x
+  unplug(g)
+  assert.deepEqual(g.boat.crew, [0])
+  assert.equal(g.boat.paddling, false)
+  run(g, 2, forward)
+  assert.ok(g.boat.x > x + 5.4)
+  assert.ok(dist(g.boat, cork) < 2.2)
+  act(g, 0, 'use')
+  assert.ok(g.boat.mirror)
+  act(g, 0, 'use')
+  assert.equal(g.boat.crew.length, 0)
+  const left = { ...g.players[1] }
+  joinPartner(g)
+  assert.deepEqual(g.players[1], left)
+  visit(g, dock)
+  assert.ok(dist(g.boat, mooring) < 0.01)
+  assert.ok(g.boat.mirror)
+})
+test('la feuille reste sur la mare et personne ne peut la rappeler avec un équipage', () => {
+  const g = createGame()
+  visit(g, dock)
+  act(g, 0, 'use')
+  run(g, 10, { dx: 1, dz: 0 })
+  assert.ok(lake(g.boat.x, g.boat.z) <= 5.951)
+  joinPartner(g)
+  visit(g, dock, 1)
+  assert.deepEqual(g.boat.crew, [0])
+  assert.ok(dist(g.boat, mooring) > 10)
+  act(g, 0, 'jump')
+  act(g, 0, 'dodge')
+  run(g, 0.2)
+  assert.equal(g.players[0].y, 0)
+  assert.equal(g.players[0].dash, 0)
+  checkGeometry(leafBoat().geometry)
+})
+function basinReady() {
+  const g = secondChapter()
+  g.built.garden = g.plot.cleared = g.boat.released = g.boat.mirror = true
+  g.notes = [0, 1]
+  g.bag.humus = 2
+  Object.assign(g.players[0], sites[2])
+  return g
+}
+test('le Bourdon attend les deux étapes et seul l’hôte peut l’appeler', () => {
+  const g = basinReady()
+  joinPartner(g)
+  act(g, 1, 'buzz')
+  assert.equal(g.boss, null)
+  g.boat.mirror = false
+  act(g, 0, 'buzz')
+  assert.equal(g.boss, null)
+  g.boat.mirror = true
+  g.built.garden = false
+  act(g, 0, 'buzz')
+  assert.equal(g.boss, null)
+  g.built.garden = true
+  act(g, 0, 'buzz')
+  assert.equal(g.boss.max, 720)
+  run(g, 3.3)
+  assert.equal(g.players[0].hp, 82)
+  assert.equal(g.players[1].hp, 82)
+  unplug(g)
+  assert.equal(g.boss.max, 480)
+  run(g, 7)
+  assert.equal(g.boss.state, 'mirror')
+  joinPartner(g)
+  act(g, 1, 'use')
+  assert.equal(g.boss.state, 'stunned')
+  assert.equal(g.boss.left, 5)
+  assert.ok(validState(g))
+})
+test('traversée en solo et duel du Bourdon sans munitions', () => {
+  const g = basinReady(),
+    p = g.players[0]
+  g.bag.humus = 0
+  g.boat.released = g.boat.mirror = false
+  visit(g, dock)
+  act(g, 0, 'use')
+  run(g, 4, { dx: 1, dz: 0 })
+  act(g, 0, 'use')
+  act(g, 0, 'use')
+  assert.ok(g.boat.mirror)
+  assert.deepEqual(g.boat.crew, [])
+  visit(g, sites[2])
+  act(g, 0, 'buzz')
+  let turns = 0
+  for (let i = 0; i < 60 * 90 && g.boss; i++) {
+    const b = g.boss
+    if (b.state === 'windup' && b.left < 0.24) act(g, 0, 'dodge')
+    if (b.state === 'mirror' || b.state === 'stunned') {
+      const target = b.state === 'mirror' ? sites[2] : shore
+      const d = dist(p, target)
+      if (d < 1.6) {
+        if (b.state === 'mirror') turns++
+        act(g, 0, b.state === 'mirror' ? 'use' : 'attack')
+      }
+      tick(g, [d < 1.6 ? idle : { dx: target.x - p.x, dz: target.z - p.z }], 1 / 60)
+    } else tick(g, [idle], 1 / 60)
+  }
+  assert.equal(g.boss, null)
+  assert.ok(turns >= 3)
+  assert.ok(g.boat.cleared)
+  assert.equal(g.bag.grain, 18)
+  assert.deepEqual(g.notes, [0, 1, 2])
+  assert.equal(g.day, 2)
+})
+test('le canal Android sépare les rôles et ignore les événements périmés et les données de balisage', () => {
+  let token
+  globalThis.window = {
+    TerrierAndroid: {
+      openDuo(s) {
+        token = s
+      },
+      sendDuo() {},
+      closeDuo() {},
+    },
+  }
+  try {
+    const messages = [],
+      errors = []
+    const host = openChannel(
+      true,
+      '',
+      (m) => messages.push(m),
+      (e) => errors.push(e),
+    )
+    const stale = token
+    window.terrierDuo(token, 'message', JSON.stringify({ type: 'connected' }))
+    window.terrierDuo(token, 'message', JSON.stringify({ type: 'state', game: {} }))
+    assert.deepEqual(messages, [])
+    window.terrierDuo(token, 'connected', '')
+    window.terrierDuo(token, 'message', JSON.stringify({ type: 'action', what: 'use' }))
+    assert.deepEqual(messages, [{ type: 'connected' }, { type: 'action', what: 'use' }])
+    host.close()
+    const guest = openChannel(
+      true,
+      '00001000000',
+      (m) => messages.push(m),
+      (e) => errors.push(e),
+    )
+    const g = basinReady()
+    joinPartner(g)
+    const packet = () => JSON.stringify({ type: 'state', game: g })
+    window.terrierDuo(stale, 'message', packet())
+    window.terrierDuo(token, 'message', JSON.stringify({ type: 'action', what: 'use' }))
+    assert.equal(messages.length, 2)
+    window.terrierDuo(token, 'message', packet())
+    assert.equal(messages[2].game.bag.humus, 2)
+    g.bag.wood = '<img src=x>'
+    window.terrierDuo(token, 'message', packet())
+    assert.deepEqual(errors, ['version'])
+    guest.close()
+  } finally {
+    delete globalThis.window
   }
 })

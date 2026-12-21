@@ -24,6 +24,10 @@ export const springs = [
   { x: -38, z: 5 },
   { x: 6, z: -33 },
 ].map((pt) => ({ ...pt, name: 'Fleur de samare' }))
+export const dock = { x: 17.65, z: 17, name: 'Ponton de la mare' }
+export const mooring = { x: 19.55, z: 17 }
+export const cork = { x: 31.1, z: 16.5, name: 'Bouchon flottant' }
+export const shore = { x: 25, z: 30.3 }
 export const packet = { x: 19.7, z: -12.6, name: 'Sachet de graines' }
 export const launchFlower = springs[3]
 export const clip = { x: 29.8, z: -10.2, name: 'Pince de zinc' }
@@ -213,6 +217,8 @@ export function canBuild(g, id) {
   return ''
 }
 export function quest(g, p) {
+  if (g.boss?.kind === 'hornet')
+    return g.boss.state === 'mirror' ? ['Tourne le miroir', sites[2]] : ['Le Bourdon noir', g.boss]
   if (g.boss?.state === 'web') return ['Coupe le fil', nearest(p, spools, (v) => !g.boss.cut[v.id])]
   if (g.boss) return [g.boss.kind === 'weaver' ? 'La Fileuse' : 'La Baveuse', g.boss]
   if (!fullyOpen(g)) return ['Ouvre la vanne', nearest(p, valves, (v) => !g.valves[v.id])]
@@ -243,8 +249,18 @@ export function quest(g, p) {
     }
     return ['Crée ton potager', door]
   }
+  if (!g.boat.cleared) return crossing(g, p)
   const site = nearest(p, sites, (s) => !g.notes.includes(s.id))
   return site ? ['Retrouve les sept notes', site] : ['Le jardin chante à nouveau', door]
+}
+export function crossing(g, p) {
+  const b = g.boat
+  if (!b.released) return ['Relève l’anse', dock]
+  if (!b.mirror) {
+    if (!b.crew.includes(g.players.indexOf(p))) return ['Monte à bord', b]
+    return ['Vise le bouchon', cork]
+  }
+  return ['Rejoins le miroir', sites[2]]
 }
 export function objective(g, p) {
   if (g.boss) return quest(g, p)
@@ -282,6 +298,21 @@ export function interaction(g, id) {
   if (p.y > 0 && g.built.heart) return ['jump', p.glide ? 'Replier' : 'Planer']
   if (b.held.includes(id)) return ['drop', isNear(p, door, 3) ? 'Livrer' : 'Poser']
 
+  const boat = g.boat
+  if (boat.crew.includes(id)) {
+    if (!boat.mirror && isNear(boat, cork, 2.2)) return ['mirror', 'Prendre']
+    return ['land', 'Descendre']
+  }
+  if (!p.y && !g.boss) {
+    if (!boat.released && isNear(p, dock, 2.4)) return ['handle', 'Lever']
+    if (boat.released && (isNear(p, boat, 2.65) || (isNear(p, dock, 2.4) && isNear(boat, mooring, 0.5))))
+      return ['boat', 'Monter']
+    if (boat.released && !boat.crew.length && isNear(p, dock, 2.4)) return ['recall', 'Rappeler']
+  }
+  if (!p.y && isNear(p, sites[2]) && !g.boat.cleared) {
+    if (g.boss?.state === 'mirror') return ['reflect', 'Tourner']
+    if (!isNight(g)) return ['basin', 'Miroir']
+  }
   if (g.boss?.state === 'web') {
     const post = nearest(p, spools, (v) => !g.boss.cut[v.id])
     if (post && isNear(p, post, 2)) return ['cut', 'Couper', post.id]
@@ -291,7 +322,7 @@ export function interaction(g, id) {
     if (isNear(p, sites[1])) return ['lantern', 'Fanal']
   }
   const targets = [
-    ...sites.filter((s) => s.id > 1 && !g.notes.includes(s.id)),
+    ...sites.filter((s) => s.id > 2 && !g.notes.includes(s.id)),
     ...(!isNight(g) ? valves.filter((v) => !g.valves[v.id]) : []),
     ...(!isNight(g) && !g.purified ? [sites[0]] : []),
     ...loot.filter((o) => available(g, o)),

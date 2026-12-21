@@ -217,7 +217,7 @@ export function weaver(glow) {
   return root
 }
 
-function warning(scene) {
+export function warning(scene) {
   const ring = attach(
     scene,
     new T.Mesh(
@@ -239,7 +239,7 @@ function warning(scene) {
     ),
   )
   return (b, t) => {
-    ring.visible = fill.visible = b?.state === 'windup' || b?.state === 'leap'
+    ring.visible = fill.visible = b?.state === 'windup' || b?.state === 'leap' || b?.state === 'dive'
     if (!ring.visible) return
     const { x, z } = b.landing
     for (const obj of [ring, fill]) {
