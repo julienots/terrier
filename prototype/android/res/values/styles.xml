@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="forest">#123428</color>
+    <style name="Garden" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/forest</item>
+        <item name="android:colorAccent">#FFCC76</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:statusBarColor">@color/forest</item>
+        <item name="android:navigationBarColor">@color/forest</item>
+    </style>
+</resources>

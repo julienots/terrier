@@ -4,6 +4,8 @@ Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantes
 
 ## [Prototype 3D jouable · 0.3](prototype/README.md)
 
+[**Installer Terrier sur Android**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.3.0.apk) · [Guide Android](prototype/android/README.md)
+
 Le premier jardin de **Terrier · Les sept notes** est jouable dans un navigateur, en solo ou en duo par code. Explore les sept lieux sans chargement, récupère le bouton, équipe la souche et défends-la de nuit.
 
 ![Le jardin de Terrier en jeu, version 0.3](prototype/captures/jardin.jpg)

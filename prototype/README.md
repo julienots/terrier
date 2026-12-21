@@ -2,6 +2,10 @@
 
 Prototype 0.3 d’un jeu d’aventure 3D en français. Les sept lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
 
+## Jouer sur Android
+
+[**Télécharger l’APK Android en solo**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.3.0.apk) · [Installation et compilation](android/README.md)
+
 ## Lancer le jeu
 
 Avec Node.js 22 ou 24 et npm, depuis le dossier `prototype`, exécuter les commandes suivantes.

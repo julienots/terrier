@@ -30,6 +30,11 @@ for (const node of document.querySelectorAll('[data-icon]'))
   node.insertAdjacentHTML('afterbegin', icon(node.dataset.icon))
 const button = (id, text, gold = false) =>
   '<button data-cmd="' + id + '" class="' + (gold ? 'gold' : '') + '">' + text + '</button>'
+const android = location.href === 'file:///android_asset/Terrier.html' && !!window.TerrierAndroid
+if (android) {
+  for (const selector of ['#full', '#join', '#party']) show(selector, false)
+  label('#version', 'v0.3 · Android · Solo')
+}
 const online = /^https?:$/.test(location.protocol)
 const saveKey = 'terrier.souche.v1'
 let game,
@@ -162,7 +167,9 @@ async function start(fresh = false, joinCode = '') {
     panel(
       'error',
       'Affichage 3D',
-      '<p>Le jeu nécessite WebGL 2. Essaie un navigateur récent avec l’accélération graphique activée.</p>',
+      android
+        ? '<p>Le jeu nécessite WebGL 2. Vérifie que le composant Android System WebView et Chrome sont à jour.</p>'
+        : '<p>Le jeu nécessite WebGL 2. Essaie un navigateur récent avec l’accélération graphique activée.</p>',
     )
     return
   }
@@ -259,6 +266,13 @@ $('#snap').onclick = () => {
       label('#snap', 'Réessayer')
       return
     }
+    if (android) {
+      const reader = new FileReader()
+      reader.onload = () => window.TerrierAndroid.savePng(reader.result)
+      reader.onerror = () => label('#snap', 'Réessayer')
+      reader.readAsDataURL(blob)
+      return
+    }
     const link = document.createElement('a')
     link.href = URL.createObjectURL(blob)
     link.download = 'Terrier-Jour-' + game.day + '-' + Date.now() + '.png'
@@ -285,7 +299,7 @@ function pauseMenu() {
       button('graphics', 'Qualité · ' + settings[view.quality]) +
       button('help', 'Commandes') +
       button('audio', sound ? 'Couper le son' : 'Activer le son') +
-      button('screen', 'Plein écran') +
+      (android ? '' : button('screen', 'Plein écran')) +
       (!id && !game.duo ? button('reset', 'Nouvelle partie') : '') +
       button('exit', id ? 'Quitter le jardin' : 'Retour à l’accueil'),
   )
@@ -694,12 +708,23 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', resetInput)
 window.addEventListener('pagehide', save)
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    save()
-    resetInput()
-    if (playing && !game.duo && !dialog && !photo) pauseMenu()
+function pauseInBackground() {
+  save()
+  resetInput()
+  if (playing && !game.duo && !dialog && !photo) pauseMenu()
+}
+if (android) {
+  window.addEventListener('terrier-pause', pauseInBackground)
+  window.terrierBack = () => {
+    if (photo) leavePhoto()
+    else if (dialog) close()
+    else if (playing) pauseMenu()
+    else return false
+    return true
   }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseInBackground()
 })
 function steer(e) {
   const box = $('#joystick').getBoundingClientRect(),
