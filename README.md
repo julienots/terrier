@@ -1,25 +1,31 @@
 # Terrier · Les sept notes
 
-[**Télécharger Terrier 0.4.0 pour Android (.apk, 3,1 Mo)**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.4.0.apk) · [Somme SHA-256](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.4.0.apk.sha256)
+[**Télécharger Terrier 0.5.0 pour Android (.apk, 3,1 Mo)**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.5.0.apk) · [Somme SHA-256](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.5.0.apk.sha256)
 
-Sur Android 8 ou plus récent, ouvre l’APK puis choisis **Installer** ou **Mettre à jour**. Pour conserver ta partie, installe la mise à jour par-dessus la 0.3.0 sans désinstaller le jeu. Terrier fonctionne en solo hors ligne et nécessite Android System WebView avec WebGL 2.
+Installe la mise à jour par-dessus la version précédente pour conserver ta sauvegarde. Le jeu fonctionne en solo hors ligne sur Android 8 ou plus récent avec Android System WebView compatible WebGL 2.
 
-## Les fils du potager
+## Jouer à deux sur Android
 
-Avec le Cœur II, ouvre le livre doré et suis la boussole vers l’est. Tire le ruban rouge et décolle sur la fleur orange. Lâche le joystick pour laisser le vent te porter jusqu’à la pince.
+1. Installez l’APK sur les deux téléphones et connectez-les au même Wi-Fi privé.
+2. Sur le premier, ouvre **Duo Wi-Fi → Héberger mon jardin**.
+3. Sur le second, ouvre **Duo Wi-Fi**, saisis les **11 chiffres** et touche **Rejoindre**.
 
-- Allume le fanal pour affronter la Fileuse. Esquive ses bonds, puis coupe les deux fils au pied des bobines.
-- Après la victoire, construis ton potager à la souche. Chaque minute de jeu, une unité d’humus produit six graines.
-- Les notes, ressources et constructions des anciennes sauvegardes sont conservées.
+Le monde et le stock commun restent sauvegardés chez l’hôte. Brume peut partir et revenir avec le même code tant que le groupe reste ouvert. Utilisez un réseau de confiance qui permet les échanges directs entre téléphones. Le jeu en réseau local ne chiffre pas les échanges.
+
+[Guide Android et dépannage](https://github.com/julienots/terrier/blob/65244af09cad36b51cff2076b6fd57706e365489/prototype/android/README.md)
+
+## Le miroir de la mare
+
+Dans **Carte → Radeau**, repère le ponton. Le premier renard à bord pilote, le second peut ramer au joystick. Si le pilote part, le passager prend la barre. La traversée est aussi jouable en solo.
+
+Après avoir construit ton potager et récupéré le miroir du bouchon flottant, appelle le Bourdon noir près de la soucoupe. Esquive trois piqués, tourne le miroir et profite des cinq secondes pour frapper.
+
+![Sureau et Brume à bord de la feuille-radeau](https://raw.githubusercontent.com/julienots/terrier/65244af09cad36b51cff2076b6fd57706e365489/prototype/captures/radeau.jpg)
 
 ## Navigateur
 
-[**Télécharger le jeu en ZIP (3,1 Mo)**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.4.0.zip)
+[**Télécharger le ZIP pour jouer en solo hors ligne**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.5.0.zip) · [Guide du duo web avec serveur commun](https://github.com/julienots/terrier/blob/65244af09cad36b51cff2076b6fd57706e365489/prototype/README.md#deux-navigateurs)
 
-Décompresse le ZIP et ouvre **Terrier.html** dans un navigateur compatible WebGL 2 pour jouer en solo hors ligne. Le duo nécessite un serveur commun.
+Décompresse le ZIP et ouvre **Terrier.html** dans un navigateur compatible WebGL 2. Le code à six chiffres du duo web fonctionne entre deux navigateurs. Pour le duo Wi-Fi de l’APK, utilisez deux téléphones Android.
 
-[Guide et commandes](https://github.com/julienots/terrier/blob/8c1e931665539dbd3242cdcf7c5280751a6a3a27/prototype/README.md) · [Guide Android](https://github.com/julienots/terrier/blob/8c1e931665539dbd3242cdcf7c5280751a6a3a27/prototype/android/README.md)
-
-Pour récupérer uniquement le [fichier HTML](https://github.com/julienots/terrier/blob/telechargement/Terrier.html), utilise le bouton **Download raw file**.
-
-[Code source de la 0.4.0](https://github.com/julienots/terrier/tree/8c1e931665539dbd3242cdcf7c5280751a6a3a27/prototype)
+[Code source de la 0.5.0](https://github.com/julienots/terrier/tree/65244af09cad36b51cff2076b6fd57706e365489/prototype) · [Fichier HTML seul](https://github.com/julienots/terrier/blob/telechargement/Terrier.html)
