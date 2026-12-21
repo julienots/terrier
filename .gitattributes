@@ -1,2 +1,4 @@
 Terrier-*.zip export-ignore
 .gitattributes export-ignore
+Terrier-*.apk export-ignore
+Terrier-*.sha256 export-ignore
