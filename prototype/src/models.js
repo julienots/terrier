@@ -147,7 +147,34 @@ export function button() {
 }
 export function resource(type, far = false) {
   const m = new Model()
-  if (type === 'wood') {
+  if (type === 'humus') {
+    m.ball(0, 0.12, 0, 0.64, 0.24, 0.49, 0x522816)
+    for (let i = 0; i < 16; i++) {
+      const a = i * 2.39,
+        r = 0.13 + 0.026 * i
+      m.ball(
+        Math.sin(a) * r,
+        0.4 - r * 0.49,
+        Math.cos(a) * r * 0.8,
+        0.16,
+        0.12,
+        0.15,
+        i % 3 ? 0x783c23 : 0x9d5532,
+      )
+    }
+    m.post(0, 0.3, 0, 0.035, 0.025, 0.44, 0x88af32)
+    for (const side of [-1, 1])
+      m.ball(
+        0.18 * side,
+        0.72 + side * 0.06,
+        0,
+        0.27,
+        0.087,
+        0.15,
+        side > 0 ? 0xabcd3c : 0x76a631,
+        0.5 * side,
+      )
+  } else if (type === 'wood') {
     for (let i = -1; i <= 1; i++) {
       const y = i ? 0.131 : 0.321,
         z = i * 0.139,

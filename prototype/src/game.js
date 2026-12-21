@@ -1,5 +1,7 @@
 import {
   newGuardian,
+  newWeaver,
+  cutThread,
   resizeGuardian,
   advanceGuardian,
   protectedByShell,
@@ -10,6 +12,8 @@ import {
   maxHealth,
   totalWaves,
   isSpring,
+  launchFlower,
+  clip,
   fullyOpen,
   floor,
   sites,
@@ -36,6 +40,7 @@ function player(x) {
     y: 0,
     vy: 0,
     glide: false,
+    riding: false,
     cool: 0,
     dash: 0,
     hit: 0,
@@ -46,7 +51,8 @@ function player(x) {
 }
 export function createGame() {
   return {
-    version: 2,
+    version: 3,
+    plot: { ribbon: false, clip: false, cleared: false, growth: 0 },
     valves: [false, false],
     purified: false,
     boss: null,
@@ -74,8 +80,8 @@ export function createGame() {
   }
 }
 export function restoreGame(data) {
-  if (![1, 2].includes(data?.version) || data.players?.length !== 2) return
-  const g = { ...createGame(), ...data, version: 2 }
+  if (![1, 2, 3].includes(data?.version) || data.players?.length !== 2) return
+  const g = { ...createGame(), ...data, version: 3 }
   // Keep the old note and home, even when upgrading an existing garden.
   g.players = g.players.map((p) => ({ ...player(p.x), ...p }))
   unplug(g)
@@ -129,7 +135,11 @@ export function act(g, id, what) {
       shoot(g, p, e, 16)
     }
   } else if (what === 'dodge' && p.dash === 0 && !g.button.held.includes(id)) {
-    if (g.boss && (g.boss.state === 'windup' || g.boss.state === 'charge') && p.speed < 0.05)
+    if (
+      g.boss &&
+      (g.boss.state === 'windup' || g.boss.state === 'charge' || g.boss.state === 'leap') &&
+      p.speed < 0.05
+    )
       p.angle = g.boss.angle + ((id ? -1 : 1) * Math.PI) / 2
     p.dash = 0.85
     p.inv = 0.45
@@ -138,7 +148,29 @@ export function act(g, id, what) {
       const launch = g.built.heart && isSpring(p)
       p.vy = launch ? 16.5 : 6.6
       p.glide = !!launch
-    } else if (g.built.heart) p.glide = !p.glide
+      p.riding =
+        !!launch && g.plot.ribbon && !g.plot.clip && !isNight(g) && isNear(p, launchFlower, 1.66)
+      if (p.riding) aim(p, clip)
+    } else if (g.built.heart) {
+      p.glide = !p.glide
+      p.riding = false
+    }
+  } else if (
+    what === 'weave' &&
+    !id &&
+    !isNight(g) &&
+    g.built.heart &&
+    g.plot.clip &&
+    !g.plot.cleared &&
+    isNear(p, sites[1]) &&
+    !g.button.held.length &&
+    !p.y
+  ) {
+    g.time = 720
+    g.boss = newWeaver()
+    aim(p, g.boss)
+    resizeGuardian(g)
+    notify(g, 'Sors du cercle avant le bond !', 196)
   } else if (
     what === 'summon' &&
     !id &&
@@ -158,6 +190,14 @@ export function act(g, id, what) {
   } else if (what === 'use') {
     const [key, , k] = interaction(g, id)
     if (key === 'jump') act(g, id, key)
+    if (key === 'ribbon') {
+      g.plot.ribbon = true
+      notify(g, 'Décolle sur la fleur orange et lâche le joystick.', 660)
+    }
+    if (key === 'cut') {
+      const falling = cutThread(g.boss, k)
+      notify(g, falling ? 'La Fileuse tombe !' : 'Encore un fil à couper', falling ? 784 : 523)
+    }
     if (key === 'valve') {
       g.valves[k] = true
       notify(g, fullyOpen(g) ? 'Eau rétablie ! Sonne le dé.' : 'Première vanne ouverte  ·  1/2', 523)
@@ -188,7 +228,7 @@ export function act(g, id, what) {
       const type = loot[k].type,
         [label, amount] = stock[type]
       g.taken[k] = 90
-      g.bag[type] += amount
+      g.bag[type] = (g.bag[type] || 0) + amount
       notify(g, '+ ' + amount + '  ' + label, 550)
     }
   } else if (what === 'night' && !id && isNear(p, door, 3) && !isNight(g)) {
@@ -239,7 +279,24 @@ function wave(g) {
   notify(g, 'Siège  ·  Vague ' + ++g.wave + ' sur ' + totalWaves(g), 165)
 }
 function endHunt(g, won) {
+  const weaver = g.boss.kind === 'weaver'
   g.boss = null
+  if (weaver) {
+    if (won) {
+      g.plot.cleared = true
+      if (!g.notes.includes(1)) g.notes.push(1)
+      g.bag.humus = 5
+    }
+    resetDay(g)
+    notify(
+      g,
+      won
+        ? 'Potager libéré  ·  +5 humus  ·  Nouveau plan !'
+        : 'La Fileuse se retire. Rallume le fanal pour réessayer.',
+      won ? 880 : 147,
+    )
+    return
+  }
   if (won) {
     g.purified = true
     if (!g.notes.includes(0)) g.notes.push(0)
@@ -290,6 +347,11 @@ export function tick(g, inputs, dt) {
     const input = inputs[id] || idle
     let dx = clamp(Number(input.dx) || 0, -1, 1),
       dz = clamp(Number(input.dz) || 0, -1, 1)
+    // A tailwind carries an idle glider to the clip. Touch controls can still steer.
+    if (p.riding && Math.hypot(dx, dz) < 0.1) {
+      dx = clip.x - p.x
+      dz = clip.z - p.z
+    }
     const mag = Math.hypot(dx, dz)
     const carriers = g.button.held,
       hauling = carriers.includes(id)
@@ -317,7 +379,15 @@ export function tick(g, inputs, dt) {
     if (p.glide) p.vy = Math.max(-1.85, p.vy)
     const drop = p.y > 0 ? floor(oldX, oldZ) - floor(p.x, p.z) : 0
     p.y = Math.max(0, p.y + p.vy * dt + drop)
+    if (p.riding && p.y > 2 && isNear(p, clip, 1.65) && !isNight(g)) {
+      p.riding = false
+      if (!g.plot.clip) {
+        g.plot.clip = true
+        notify(g, 'Pince ouverte ! Allume le fanal près de la carotte.', 880)
+      }
+    }
     if (p.y === 0) {
+      p.riding = false
       p.vy = 0
       p.glide = false
     }
@@ -333,6 +403,15 @@ export function tick(g, inputs, dt) {
   if (g.built.lift && (g.worker += dt) > 20) {
     g.bag.grain += 3
     g.worker = 0
+  }
+  if (g.built.garden && g.bag.humus > 0) {
+    g.plot.growth += dt
+    if (g.plot.growth >= 60 - 1e-8) {
+      g.plot.growth = Math.max(0, g.plot.growth - 60)
+      g.bag.humus--
+      g.bag.grain += 6
+      if (!g.boss) notify(g, 'Récolte  ·  +6 graines', 659)
+    }
   }
   g.arrows = g.arrows.filter((a) => (a.t -= dt) > 0)
   if (!isNight(g)) return

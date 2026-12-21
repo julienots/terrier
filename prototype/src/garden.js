@@ -3,7 +3,7 @@ import { daisy, mushroom, underbrush } from './botany.js'
 import { finish, outdoors, common } from './surfaces.js'
 import * as T from 'three'
 import { Model, TAU, attach, button } from './models.js'
-import { home, height, trees, sites, rng, lake, dist } from './world.js'
+import { home, height, packet, nest, clip, trees, sites, rng, lake, dist } from './world.js'
 const random = rng(731)
 const wood = 0x8e4822,
   honey = 0xc27839,
@@ -168,11 +168,54 @@ function landmark(m, id) {
         m.ball(sin(a) * r, 0.79 + j * 0.448, cos(a) * r, 0.146, 0.15, 0.148, 0x4c5c5b, 0, 5)
       }
   } else if (id === 1) {
-    m.post(0, -0.65, 0, 0.24, 1.59, 3.39, 0xed752d)
-    for (let i = -3; i <= 3; i++)
-      m.rod([0, 2.5, 0], [i, 6 - Math.abs(i) * 0.56, 0], 0.43, 0.05, 0x6da332)
-    for (let i = 0; i < 6; i++)
-      m.ball(i * 1.31 - 3, 0, -5, 1.61, 1.55, 1.67, i % 2 ? 0xd3452d : 0xf2ab35)
+    // Raised shoulders, shallow growth scars and divided fronds on the giant carrot.
+    m.post(0, -0.73, 0, 0.42, 1.35, 2.95, 0xe56421, 24)
+    m.ball(0, 2.17, 0, 1.352, 0.75, 1.352, 0xf57827, 0, 24)
+    m.ball(0, 2.84, 0, 0.64, 0.17, 0.68, 0x9f9e38)
+    for (let i = 0; i < 27; i++) {
+      const a = i * 2.39,
+        y = 0.11 + i * 0.075,
+        r = 0.423 + 0.315 * (y + 0.73)
+      m.rod(
+        [sin(a) * r, y, cos(a) * r],
+        [sin(a + 0.33) * r, y + 0.02, cos(a + 0.33) * r],
+        0.042,
+        0.024,
+        i % 3 ? 0xff9834 : 0xba461b,
+      )
+    }
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.39,
+        h = 2.86 + sin(i * 1.1),
+        reach = 2.41 - 0.18 * i
+      const pt = (k, offset = 0) => [
+        sin(a) * reach * k * k + cos(a) * offset,
+        2.8 + k * h,
+        cos(a) * reach * k * k - sin(a) * offset,
+      ]
+      for (let j = 1; j <= 6; j++) {
+        m.rod(pt((j - 1) / 6), pt(j / 6), 0.122 - 0.012 * j, 0.114 - 0.012 * j, 0x8db339, 6)
+        for (const s of [-1, 1]) {
+          const tip = pt((j + 0.68) / 6, s * (0.66 - 0.078 * j))
+          m.tri(pt((j - 0.9) / 6), pt(j / 6), tip, i % 2 ? 0x628c31 : 0x50852c, 0xa0bc45)
+        }
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const x = i * 2.39 - 3.3,
+        y = 0.59 + 0.2 * sin(i)
+      m.ball(x, y, -5, 1.26, 1.18, 1.31, i % 2 ? 0xd3452d : 0xf2ab35, 0, 14)
+      for (let j = 0; j < 6; j++) {
+        const a = (j * TAU) / 6
+        m.tri(
+          [x - 0.19, y + 1.23, -5],
+          [x + 0.19, y + 1.23, -5],
+          [x + 0.82 * sin(a), y + 0.95, -5 + 0.89 * cos(a)],
+          0x558830,
+        )
+      }
+      m.rod([x, y + 1, -5], [x + 0.28, y + 1.8, -5], 0.12, 0.072, 0x508230)
+    }
   } else if (id === 2) {
     m.post(0, 0, 0, 1.54, 1.54, 1.18, 0x418fa3, 24)
     m.ring(0, 1.18, 0, 1.47, 0.087, 0xcad4b6, 'y')
@@ -261,7 +304,12 @@ function vegetation(scene, low) {
           y = height(x, z)
         if (Math.hypot(x, z) < 4.2 || lake(x, z) < 7.5) continue
         const edge = path(x, z) > 1.77
-        const clear = !edge || dist({ x, z }, home) < 17 || sites.some((s) => dist(s, { x, z }) < 3.6)
+        const clear =
+          !edge ||
+          dist({ x, z }, nest) < 9 ||
+          dist({ x, z }, packet) < 5 ||
+          dist({ x, z }, home) < 17 ||
+          sites.some((s) => dist(s, { x, z }) < 3.6)
         if (i < 14 && !clear) {
           if (i < 2) daisy(m, x, y, z, 1.3 + random() * 3.4)
           else if (i < 4) mushroom(m, x, y, z, random() * 2 + 0.66)
@@ -401,6 +449,7 @@ export function garden(scene, low) {
     trunkMat = outdoors('wood')
   const groveRandom = rng(14)
   for (const { x, z, r } of trees) {
+    const canopy = dist({ x, z }, clip) < 15 ? 7 : 0
     const trunks = new Model()
     const y = height(x, z)
     trunks.post(x, y - 2, z, r * 1.2, r * 0.66, 34, 0x653c27)
@@ -414,7 +463,7 @@ export function garden(scene, low) {
         0x684029,
       )
       // Forks and layers of leaf clusters break up the skyline at walking height.
-      const fork = [x + sin(a) * r * 1.9, y + 7 + groveRandom() * 4, z + cos(a) * r * 1.9]
+      const fork = [x + sin(a) * r * 1.9, y + canopy + 7 + groveRandom() * 4, z + cos(a) * r * 1.9]
       trunks.rod([x, y + 3.5, z], fork, r * 0.44, r * 0.18, 0x71442d, 8)
       for (let j = 0; j < 3; j++) {
         const turn = a + (j - 1) * 0.86
@@ -442,7 +491,7 @@ export function garden(scene, low) {
       }
       trunks.ball(
         x + sin(a) * 4,
-        y + 12 + random() * 7,
+        y + canopy + 12 + random() * 7,
         z + cos(a) * 4,
         5,
         3.4,
@@ -462,6 +511,7 @@ export function garden(scene, low) {
     landmark(m, id)
     const prop = attach(scene, m.mesh(), x, height(x, z - 3), z - 3)
     if (id === 0) prop.name = 'thimble'
+    if (id === 1) prop.name = 'carrot'
   }
   const setPlants = vegetation(scene, low)
   const setHome = stump(scene)

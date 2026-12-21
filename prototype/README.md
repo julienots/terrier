@@ -1,10 +1,10 @@
 # Terrier · Les sept notes
 
-Prototype 0.3 d’un jeu d’aventure 3D en français. Les sept lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
+Prototype 0.4 d’un jeu d’aventure 3D en français. Les sept lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
 
 ## Jouer sur Android
 
-[**Télécharger l’APK Android en solo**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.3.0.apk) · [Installation et compilation](android/README.md)
+[**Télécharger l’APK Android en solo**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.4.0.apk) · [Installation et compilation](android/README.md)
 
 ## Lancer le jeu
 
@@ -42,7 +42,7 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 2. À la porte turquoise, ouvrir **Souche** et construire l’établi. Trouver le bouton rouge près des fleurs et le ramener à la porte. L’autre joueur peut saisir la seconde poignée.
 3. Installer le monte-charge et la palissade. Le panier livre 3 graines toutes les 20 secondes. Une tourelle facultative coûte 6 bois et 4 fibres supplémentaires.
 4. Depuis la souche, choisir **Passer à la nuit** ou attendre 12 minutes. Maintenir l’attaque face aux deux vagues. À distance, le personnage tire automatiquement s’il lui reste des graines. À portée de l’aiguille, l’attaque est gratuite.
-5. Retrouver les six notes près des objets géants. La septième se gagne en affrontant la Baveuse. Chaque note enrichit la mélodie. Les sept réunies doublent les dégâts de contact.
+5. Retrouver cinq notes près des objets géants. Les deux autres se gagnent en affrontant la Baveuse et la Fileuse. Chaque note enrichit la mélodie. Les sept réunies doublent les dégâts de contact.
 
 ## Le chant du dé
 
@@ -55,6 +55,18 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 | La Baveuse prépare sa charge (0.2) | Premier vol en samare (0.2) |
 |---|---|
 | ![La piste rouge traverse la clairière jusqu’au dé](captures/baveuse.jpg) | ![Sureau décolle devant les volets ouverts de la souche](captures/samare.jpg) |
+
+## Les fils du potager
+
+1. Après le **Cœur II**, ouvrir le livre doré. Suivre la boussole vers l’est et tirer le ruban du sachet de graines pendant la journée.
+2. Sur la fleur orange voisine, toucher **Décoller** puis relâcher le joystick. Le vent guide la samare vers l’anneau de la pince. On peut aussi diriger le vol. En cas de raté, revenir à la même fleur.
+3. Rejoindre la grande carotte. L’hôte peut allumer le **fanal** pour attirer la Fileuse. Elle possède 360 PV en solo et 540 si les deux renards sont sur place. Sortir du cercle rouge avant son bond pour éviter 16 dégâts.
+4. À mi-vie, s’approcher de chaque bobine et toucher **Couper** au sol. On peut se répartir les fils en duo. Frapper dès que la Fileuse tombe. Au bout de six secondes, elle retisse sa toile. En cas de défaite, la pince reste ouverte.
+5. Avec les 5 humus de la victoire, construire le **potager** à la souche pour 4 bois et 2 humus. Tant qu’il reste de l’humus, les pousses consomment une unité par minute de jeu et ajoutent 6 graines au stock. Ramasser les mottes surmontées d’une petite pousse au Potager penché ou au Compost chaud pour alimenter les cultures.
+
+| Vers la pince de zinc | Les deux fils de la Fileuse |
+|---|---|
+| ![La samare suit le vent au-dessus du potager](captures/pince.jpg) | ![La Fileuse suspendue entre les deux bobines](captures/fileuse.jpg) |
 
 ## Commandes
 
@@ -82,10 +94,10 @@ L’hôte lance la partie, ouvre **Groupe** et sélectionne **Créer le code**. 
 
 L’hôte simule les deux personnages, les constructions et la nuit. Le serveur transfère les entrées de l’invité et les états calculés par l’hôte. Quitter en tant qu’invité libère la seconde place. Fermer le jeu de l’hôte interrompt la session. La partie reprend depuis la sauvegarde du navigateur de l’hôte, mise à jour toutes les deux secondes et lors d’une sortie normale. Les menus suspendent uniquement le jeu solo.
 
-Les sauvegardes 0.1 et 0.2 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les joueurs venant de la version 0.1 ont toujours les deux vannes et le duel à faire, même si la note du dé était déjà acquise. Les deux joueurs doivent charger la même version du jeu.
+Les sauvegardes 0.1, 0.2 et 0.3 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les joueurs venant de la version 0.1 ont toujours les deux vannes et le duel à faire, même si la note du dé était déjà acquise. Une note du potager déjà gagnée est conservée. Le duel de la Fileuse reste nécessaire pour débloquer le plan du potager. Les deux joueurs doivent charger la même version du jeu.
 
 ## Limites de cette version
 
-Le prototype web utilise Three.js et un petit relais Node.js. Le projet Unity natif, les comptes et sauvegardes cloud, les sacs individuels, la reconnexion automatique et les protections d’un service en production restent à développer. La carte est réduite. La clairière est le premier lieu avec un gardien. Les six autres lieux ont chacun un repère et une note. Leurs gardiens, déplacements spécialisés et chaînes de production sont décrits dans le [dossier de conception](../conception/Terrier.md). Les constructions utilisent des emplacements fixes. Le coût des cordes du Cœur II est inclus dans les 10 fibres.
+Le prototype web utilise Three.js et un petit relais Node.js. Le projet Unity natif, les comptes et sauvegardes cloud, les sacs individuels, la reconnexion automatique et les protections d’un service en production restent à développer. La carte est réduite. La clairière et le potager ont chacun une gardienne. Les cinq autres lieux ont chacun un repère et une note. Leurs gardiens, déplacements spécialisés et chaînes de production sont décrits dans le [dossier de conception](../conception/Terrier.md). Les constructions utilisent des emplacements fixes. Le coût des cordes du Cœur II est inclus dans les 10 fibres.
 
-La couverture vient de l’illustration originale du dossier de conception. Les textures de terrain et d’écorce sont [créditées ici](textures/credits.md). Le jardin, la végétation et les renards sont modélisés en code dans `src/garden.js`, `src/botany.js`, `src/fox.js`, `src/models.js` et `src/adventure.js`. Les effets de lumière, de profondeur et d’eau sont dans `src/view.js`, `src/surfaces.js`, `src/lens.js` et `src/pond.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.
+La couverture vient de l’illustration originale du dossier de conception. Les textures de terrain et d’écorce sont [créditées ici](textures/credits.md). Le jardin, la végétation et les renards sont modélisés en code dans `src/garden.js`, `src/botany.js`, `src/fox.js`, `src/models.js`, `src/adventure.js` et `src/potager.js`. Les effets de lumière, de profondeur et d’eau sont dans `src/view.js`, `src/surfaces.js`, `src/lens.js` et `src/pond.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.

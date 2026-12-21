@@ -5,7 +5,7 @@ import { adventure } from './adventure.js'
 import * as T from 'three'
 import { garden } from './garden.js'
 import { vec, attach, button, resource, critter } from './models.js'
-import { rng, loot, sites, dist, height, floor, solids, landmarks, clamp } from './world.js'
+import { rng, loot, sites, dist, height, floor, available, solids, landmarks, clamp } from './world.js'
 function glowTexture() {
   const el = document.createElement('canvas')
   el.width = el.height = 64
@@ -92,7 +92,7 @@ export function makeView(canvas) {
   window.addEventListener('resize', resize)
   const updateGarden = garden(scene, low),
     house = scene.getObjectByName('stump'),
-    thimble = scene.getObjectByName('thimble')
+    obstacles = ['thimble', 'carrot'].map((name) => scene.getObjectByName(name))
   const avatars = [attach(scene, fox(false)), attach(scene, fox(true))]
   const shadowMat = new T.MeshBasicMaterial({
     transparent: true,
@@ -109,8 +109,18 @@ export function makeView(canvas) {
   }
   const characterShadows = [shadow(3.47), shadow(3.47)],
     disk = attach(scene, button())
-  const items = { wood: resource('wood'), fiber: resource('fiber'), grain: resource('grain') }
-  const distant = { wood: resource('wood', true), grain: resource('grain', true), fiber: items.fiber }
+  const items = {
+    humus: resource('humus'),
+    wood: resource('wood'),
+    fiber: resource('fiber'),
+    grain: resource('grain'),
+  }
+  const distant = {
+    humus: items.humus,
+    wood: resource('wood', true),
+    grain: resource('grain', true),
+    fiber: items.fiber,
+  }
   const sparkle = new T.SpriteMaterial({
     map,
     transparent: true,
@@ -179,6 +189,7 @@ export function makeView(canvas) {
   let lift = 0,
     flight = 0,
     combat = 0,
+    overhead = 0,
     night = 0,
     clock = 0
   function render(g, id, yaw, pitch, dt, zoom = 0) {
@@ -214,14 +225,14 @@ export function makeView(canvas) {
     pollen.material.size = 0.12 + 0.23 * night
     resources.forEach((m, i) => {
       const d = dist(player, loot[i])
-      m.visible = !g.taken[i] && d < 22
+      m.visible = available(g, loot[i]) && d < 22
       if (!m.visible) return
       m.castShadow = d < 10
       m.geometry = (d > 9 ? distant : items)[loot[i].type].geometry
       m.children[0].position.y = 1.09 + 0.13 * Math.cos(i + clock * 3)
     })
     gems.forEach((m, i) => {
-      m.visible = i !== 0 && !g.notes.includes(i)
+      m.visible = i > 1 && !g.notes.includes(i)
       m.rotation.y = clock * 1.24
       m.position.y = height(m.position.x, m.position.z) + 1.6 + 0.24 * Math.sin(clock * 2)
     })
@@ -263,11 +274,13 @@ export function makeView(canvas) {
     const alpha = 1 - Math.exp(-7 * Math.max(0, dt))
     flight += ((player.glide ? 1 : 0) - flight) * alpha
     combat += ((g.boss ? 1 : 0) - combat) * alpha
+    const suspended = g.boss?.kind === 'weaver' && ['reel', 'web', 'fall'].includes(g.boss.state)
+    overhead += ((suspended ? g.boss.y : 0) - overhead) * alpha
     lift += (player.y - lift) * Math.min(1, alpha * 1.9)
     const reach = zoom ? zoom : (innerWidth < innerHeight ? 5.65 : 5.38) + 3 * flight + 3.7 * combat
     const target = vec(
       player.x,
-      level + (zoom ? 1.34 + player.y : 1.52 + lift * (0.32 + 0.65 * flight)),
+      level + (zoom ? 1.34 + player.y : 1.52 + overhead * 0.89 + lift * (0.32 + 0.65 * flight)),
       player.z,
     )
     const inclination = clamp(pitch + (zoom ? 0 : 0.13 * flight + 0.24 * combat), -0.21, 1.15)
@@ -279,8 +292,9 @@ export function makeView(canvas) {
     let distance = reach
     house.visible = true
     // Prevent the camera from crossing the stump or a tree.
+    const huntSite = g.boss?.kind === 'weaver' ? 1 : 0
     for (const o of solids) {
-      if (o === landmarks[0] && g.boss && dist(player, o) < 8) continue
+      if (o === landmarks[huntSite] && g.boss && dist(player, o) < 8) continue
       if (dist(player, o) > o.r + reach) continue
       const x = o.x - player.x,
         z = o.z - player.z
@@ -295,15 +309,17 @@ export function makeView(canvas) {
       }
       distance = Math.min(distance, Math.max(0.15, limit))
     }
-    // During the hunt, cut away the metal only when it would hide the whole player.
-    const dx = thimble.position.x - player.x,
-      dz = thimble.position.z - player.z
-    const obstructed =
-      g.boss &&
-      dx * vector.x + dz * vector.z > 0 &&
-      Math.abs(dx * vector.z - dz * vector.x) < 1.9 &&
-      Math.hypot(dx, dz) < 8
-    thimble.scale.y = obstructed ? 0.08 : 1
+    // Cut away the local landmark only when it blocks the view during the duel.
+    obstacles.forEach((prop, i) => {
+      const dx = prop.position.x - player.x,
+        dz = prop.position.z - player.z
+      const obstructed =
+        g.boss &&
+        dx * vector.x + dz * vector.z > 0 &&
+        Math.abs(dx * vector.z - dz * vector.x) < 1.9 &&
+        Math.hypot(dx, dz) < 8
+      prop.visible = !(i === huntSite && obstructed)
+    })
     updateQuest(g, player, clock, house.visible)
     halos.forEach((s) => (s.visible = house.visible))
     avatars[id].visible = distance > 1.82

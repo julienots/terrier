@@ -1,3 +1,4 @@
+import { potager } from './potager.js'
 import * as T from 'three'
 import { Model, attach, TAU, vec } from './models.js'
 import { dist, floor, home, sites, springs, valves, fullyOpen } from './world.js'
@@ -280,6 +281,7 @@ function baveuse() {
 }
 
 export function adventure(scene, avatars, glow, shadow) {
+  const updatePotager = potager(scene, glow, shadow)
   const flowers = springs.map((pt) => {
     const m = attach(scene, flower(), pt.x, floor(pt.x, pt.z), pt.z)
     const sparks = Array.from({ length: 6 }, () => glow(m, 0, 0, 0, 0.38))
@@ -358,7 +360,8 @@ export function adventure(scene, avatars, glow, shadow) {
         s.position.set(sin(a) * 0.67, 0.63 + ((j * 0.36 + t) % 2.18), cos(a) * 0.67)
       })
     })
-    const b = g.boss
+    updatePotager(g, p, t, houseVisible)
+    const b = g.boss?.kind === 'weaver' ? null : g.boss
     boss.visible = pad.visible = !!b
     arrows.visible = danger.visible = b?.state === 'windup'
     if (!b) return

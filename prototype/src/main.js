@@ -1,4 +1,4 @@
-import { journal, bellText, tip, atlas } from './journal.js'
+import { journal, bellText, lanternText, tip, atlas } from './journal.js'
 import { makeView } from './view.js'
 import { icon } from './icons.js'
 import { createGame, tick, idle, act, unplug, notify, restoreGame } from './game.js'
@@ -9,6 +9,9 @@ import {
   totalWaves,
   valves,
   springs,
+  packet,
+  clip,
+  launchFlower,
   door,
   nearest,
   clamp,
@@ -33,7 +36,7 @@ const button = (id, text, gold = false) =>
 const android = location.href === 'file:///android_asset/Terrier.html' && !!window.TerrierAndroid
 if (android) {
   for (const selector of ['#full', '#join', '#party']) show(selector, false)
-  label('#version', 'v0.3 · Android · Solo')
+  label('#version', 'v0.4 · Android · Solo')
 }
 const online = /^https?:$/.test(location.protocol)
 const saveKey = 'terrier.souche.v1'
@@ -195,7 +198,7 @@ function enter() {
   close()
   playing = true
   tracking = game.valves.some(Boolean)
-  if (game.boss) focusOn(game.boss)
+  if (game.boss) focusOn(quest(game, game.players[id])[1])
   $('#face').style.color = id ? '#abbbc5' : '#f18a35'
   label('#name', id ? 'Brume' : 'Sureau')
   started = performance.now()
@@ -317,9 +320,11 @@ function controls() {
 }
 function baseMenu() {
   const offset = dialog === 'base' ? $('#panel').scrollTop : 0
-  const cards = [...plans]
+  const featured = game.built.heart ? 'garden' : 'heart'
+  const cards = plans
+    .filter((plan) => plan.id !== 'garden' || game.built.heart)
     .sort(
-      (a, b) => Number(b.id === 'heart' && game.purified) - Number(a.id === 'heart' && game.purified),
+      (a, b) => Number(b.id === featured && game.purified) - Number(a.id === featured && game.purified),
     )
     .map((plan) => {
       const reason = canBuild(game, plan.id) || (id && plan.id === 'heart' ? 'Hôte requis' : ''),
@@ -356,6 +361,12 @@ function baseMenu() {
       game.bag.fiber +
       '  ·  Graines ' +
       game.bag.grain +
+      (game.plot.cleared ? '  ·  Humus ' + game.bag.humus : '') +
+      (game.built.garden
+        ? game.bag.humus
+          ? '  ·  Récolte dans ' + Math.ceil(60 - game.plot.growth) + ' s'
+          : '  ·  Humus épuisé'
+        : '') +
       '</p>' +
       (game.built.heart
         ? '<p class="hint">Cœur II · Double saut pour planer, fleurs orange pour décoller.</p>'
@@ -368,7 +379,12 @@ function baseMenu() {
   $('#panel').scrollTop = offset
 }
 function journalMenu() {
-  panel('journal', 'Le chant du dé', journal(game, id, button), true)
+  panel(
+    'journal',
+    game.built.heart ? 'Les fils du potager' : 'Le chant du dé',
+    journal(game, id, button),
+    true,
+  )
 }
 function mapMenu() {
   panel(
@@ -381,16 +397,18 @@ function mapMenu() {
     true,
   )
   $('#atlas').onclick = (e) => {
-    const el = e.target.closest('[data-site],[data-valve],[data-flower]')
+    const el = e.target.closest('[data-site],[data-valve],[data-flower],[data-packet]')
     if (!el) return
     guide =
-      el.dataset.flower != null
-        ? springs[+el.dataset.flower]
-        : el.dataset.valve != null
-          ? valves[+el.dataset.valve]
-          : el.dataset.site === 'home'
-            ? door
-            : sites[+el.dataset.site]
+      el.dataset.packet != null
+        ? packet
+        : el.dataset.flower != null
+          ? springs[+el.dataset.flower]
+          : el.dataset.valve != null
+            ? valves[+el.dataset.valve]
+            : el.dataset.site === 'home'
+              ? door
+              : sites[+el.dataset.site]
     close()
     focusOn(guide)
   }
@@ -496,7 +514,7 @@ function connect(joinCode) {
       notify(game, 'Brume est partie')
       if (dialog === 'party') partyMenu()
     }
-    if (m.type === 'state' && joinCode && m.game?.version === 2) {
+    if (m.type === 'state' && joinCode && m.game?.version === 3) {
       game = m.game
       if (connecting) {
         id = 1
@@ -518,11 +536,24 @@ function connect(joinCode) {
   }, 10000)
 }
 function command(what) {
+  const p = game.players[id]
+  if (
+    (what === 'jump' || what === 'use') &&
+    !p.y &&
+    game.plot.ribbon &&
+    !game.plot.clip &&
+    isNear(p, launchFlower, 1.66)
+  ) {
+    guide = null
+    tracking = true
+    focusOn(clip)
+    pitch = 0.1
+  }
   if (!id) act(game, id, what)
   else send({ type: 'action', what })
   if (what === 'attack') playTone(149, 0.125, 0.043)
   if (what === 'use') playTone(375, 0.19, 0.04)
-  if (what === 'summon' && game.boss) {
+  if ((what === 'summon' || what === 'weave') && game.boss) {
     playTone(392, 2, 0.083)
     playTone(784, 2.1, 0.035)
     playTone(1175, 1.7, 0.022)
@@ -531,13 +562,17 @@ function command(what) {
 function use() {
   const choice = interaction(game, id)
   if (choice[0] === 'base') baseMenu()
+  else if (choice[0] === 'lantern')
+    panel('lantern', 'Le fanal du potager', lanternText(game, id, button))
   else if (choice[0] === 'bell') panel('bell', 'Le dé à coudre', bellText(game, id, button))
   else {
-    if (choice[0] === 'valve') {
+    if (choice[0] === 'valve' || choice[0] === 'ribbon') {
       guide = null
       tracking = true
     }
     command('use')
+    if (choice[0] === 'ribbon') focusOn(launchFlower)
+    if (choice[0] === 'cut' && !id && game.boss) focusOn(quest(game, game.players[id])[1])
   }
 }
 async function fullscreen() {
@@ -587,15 +622,16 @@ $('#content').onclick = (e) => {
     close()
     focusOn(destination()[1])
   }
-  if (cmd === 'summon') {
-    command('summon')
+  if (cmd === 'summon' || cmd === 'weave') {
+    command(cmd)
     if (game.boss) {
       save()
       guide = null
       tracking = true
       close()
-      focusOn(game.boss)
-    } else panel('bell', 'Le dé à coudre', bellText(game, id, button))
+      focusOn(quest(game, game.players[id])[1])
+    } else if (cmd === 'weave') panel('lantern', 'Le fanal du potager', lanternText(game, id, button))
+    else panel('bell', 'Le dé à coudre', bellText(game, id, button))
   }
   if (cmd === 'home' || cmd === 'guide') {
     guide = cmd === 'home' ? door : null
@@ -638,7 +674,7 @@ $('#content').onclick = (e) => {
           'bloom',
           'Le Cœur fleurit',
           '<p>La souche passe à 400 PV. Les volets se déploient et la samare est prête.</p><div class="paper"><p>Sur une fleur orange, touche Décoller pour prendre de la hauteur. Ailleurs, saute puis touche Planer. Le prochain siège aura trois vagues.</p></div>' +
-            button('back', 'Explorer', true),
+            button('track', 'Vers le Potager penché', true),
         )
       } else baseMenu()
     }
@@ -799,12 +835,13 @@ function hud(now) {
     $('#hud').classList.toggle('hunt', inHunt)
     if (inHunt) {
       guide = null
-      focusOn(game.boss)
+      focusOn(quest(game, game.players[id])[1])
     }
   }
   show('#guardian', inHunt)
   if (game.boss) {
     const b = game.boss
+    label('#guardian b', b.kind === 'weaver' ? 'La Fileuse' : 'La Baveuse')
     label('#guardian span', Math.ceil(b.hp) + ' / ' + b.max)
     label('#guardian small', tip(b))
     $('#guardian i').style.width = (100 * b.hp) / b.max + '%'
@@ -814,14 +851,14 @@ function hud(now) {
         playTone(110, 0.54, 0.11)
         playTone(165, 0.49, 0.055)
       }
-      if (b.state === 'charge') playTone(73, 0.41, 0.13)
+      if (b.state === 'charge' || b.state === 'leap') playTone(73, 0.41, 0.13)
       if (b.state === 'stunned') {
         playTone(988, 1.67, 0.053)
         playTone(1318, 1.14, 0.026)
       }
     }
   }
-  $('#journal').classList.toggle('spark', !game.built.heart)
+  $('#journal').classList.toggle('spark', !game.plot.cleared)
   const phase = night ? 1 : 0
   if (lastPhase !== phase) {
     $('#phase').innerHTML = icon(night ? 'moon' : 'sun')
@@ -851,13 +888,16 @@ function hud(now) {
   )
   $('#life').style.width = p.hp + '%'
   label('#hp', p.hp + ' PV  ·  Souche ' + game.hp)
-  for (const k of Object.keys(stock)) label('#' + k, game.bag[k])
+  for (const k of ['wood', 'fiber', 'grain']) label('#' + k, game.bag[k])
   const [text, dest] = destination(),
     d = dist(p, dest)
   label('#goal b', text)
   label('#goal small', Math.ceil(d) + ' H')
   $('#pointer').style.transform = 'rotate(' + (Math.atan2(dest.x - p.x, p.z - dest.z) + yaw) + 'rad)'
-  const pos = game.boss ? null : view.project(dest, dest.id === undefined ? 2.16 : 1.75)
+  const pos =
+    game.boss && game.boss.state !== 'web'
+      ? null
+      : view.project(dest, dest === clip ? 7.5 : dest.id === undefined ? 2.16 : 1.75)
   show('#target', !!pos && pos[1] > 114 && d > 2.65 && d < 38)
   if (pos) {
     $('#target').style.left = pos[0] + 'px'

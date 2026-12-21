@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { fullyOpen, quest, sites, valves, springs, nearest, isNight } from './world.js'
+import { fullyOpen, quest, sites, valves, springs, packet, nearest, isNight } from './world.js'
 import { protectedByShell } from './guardian.js'
 
 export function journal(g, id, button) {
@@ -35,6 +35,30 @@ export function journal(g, id, button) {
       !!heart,
     ],
     [
+      'ribbon',
+      'Tirer le ruban rouge',
+      'Le sachet de graines attend à l’est, près de la fleur orange.',
+      g.plot.ribbon,
+    ],
+    [
+      'leaf',
+      'Ouvrir la pince de zinc',
+      'Décolle depuis la fleur du sachet. Lâche le joystick pour laisser le vent guider la samare.',
+      g.plot.clip,
+    ],
+    [
+      'cut',
+      'Faire tomber la Fileuse',
+      'Allume le fanal près de la carotte. Esquive, puis coupe les deux fils au sol.',
+      g.plot.cleared,
+    ],
+    [
+      'grain',
+      'Cultiver la souche',
+      'Construis le potager avec 4 bois et 2 humus. Chaque minute, 1 humus donne 6 graines.',
+      g.built.garden,
+    ],
+    [
       'note',
       'Réunir les sept notes',
       g.notes.length === 7
@@ -43,10 +67,11 @@ export function journal(g, id, button) {
       g.notes.length === 7,
     ],
   ]
+  if (heart) tasks.splice(0, 4)
   const current = tasks.findIndex((t) => !t[3])
   return (
     `<div class="logbook"><div class="paper">
-   <p>${heart ? 'Les volets de la souche se sont ouverts. Saute sur une fleur orange pour survoler le jardin.' : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
+   <p>${heart ? (g.plot.cleared ? '« Ne laisse pas sécher les mèches. » La note du potager résonne à nouveau.' : 'La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
    <ol>${tasks.map(([pic, title, info, done], i) => `<li class="${done ? 'done' : i === current ? 'active' : ''}"><span>${done ? '✓' : icon(pic)}</span><div><b>${title}</b><small>${info}</small></div></li>`).join('')}</ol>
    </div><div class="book-actions">` +
     (current === -1
@@ -75,7 +100,38 @@ export function bellText(g, id, button) {
   )
 }
 
+export function lanternText(g, id, button) {
+  if (!g.plot.clip)
+    return (
+      '<p>La mèche du fanal est prise dans une pince de zinc. ' +
+      (!g.built.heart
+        ? 'Améliore le Cœur de la souche pour débloquer la samare.'
+        : !g.plot.ribbon
+          ? 'Tire le ruban du sachet à côté de la fleur orange.'
+          : 'Décolle sur la fleur près du sachet et lâche le joystick pour atteindre la pince.') +
+      '</p>' +
+      button('track', 'Suivre la quête', true)
+    )
+  if (g.button.held.length)
+    return '<p>Pose le bouton avant d’allumer le fanal.</p>' + button('back', 'Retour')
+  return (
+    '<p>Le fanal attire la Fileuse à la nuit tombée. La souche sera à l’abri.</p><div class="paper"><p>Sors du cercle rouge avant le bond. À mi-vie, coupe les deux fils au pied des bobines. Tu auras six secondes pour frapper avant que la toile se reforme.</p></div>' +
+    (id
+      ? '<p>Rejoins Sureau au fanal. L’hôte peut lancer le combat.</p>'
+      : button('weave', 'Allumer le fanal', true)) +
+    button('back', 'Plus tard')
+  )
+}
+
 export function tip(b) {
+  if (b.kind === 'weaver') {
+    if (b.absent > 0) return 'Reviens au potager · ' + Math.ceil(6 - b.absent) + ' s'
+    if (b.state === 'web' || b.state === 'reel')
+      return 'Coupe les fils au sol · ' + b.cut.filter(Boolean).length + '/2'
+    if (b.state === 'windup' || b.state === 'leap') return 'Sors du cercle !'
+    if (b.state === 'fall') return 'Elle tombe !'
+    if (b.state !== 'stunned') return 'Frappe entre ses bonds'
+  }
   if (b.absent > 0) return 'Reviens au dé · ' + Math.ceil(6 - b.absent) + ' s'
   if (b.state === 'stunned') return 'Attaque !  ·  ' + Math.ceil(b.left) + ' s'
   if (b.state === 'windup' || b.state === 'charge') return 'Esquive sur le côté !'
@@ -87,7 +143,7 @@ export function atlas(g, id) {
   const dots = sites
     .map((s) => {
       const note = g.notes.includes(s.id)
-      const sigil = note ? '✓' : s.id === 0 ? '♢' : '♪'
+      const sigil = s.id === 1 && !g.plot.cleared ? '✧' : note ? '✓' : s.id === 0 ? '♢' : '♪'
       return `<g data-site="${s.id}" transform="translate(${s.x},${s.z})" style="cursor:pointer">
     <circle r="5.6" fill="#133d31" stroke="#edd598" stroke-width=".55"/>
     <text y="2.3" text-anchor="middle" fill="${note ? '#a6e981' : '#ffce60'}" font-size="7">${sigil}</text>
@@ -126,7 +182,9 @@ export function atlas(g, id) {
   <g fill="#183c2b">${Array.from({ length: 69 }, (_, i) => '<circle cx="' + 55 * Math.cos(i * 2.39) + '" cy="' + 55 * Math.sin(i * 2.39) + '" r="' + (2 + (i % 4)) + '"/>').join('')}</g>
   ${dots}
   <g data-site="home" style="cursor:pointer"><circle cx="-3" r="4.3" fill="#80422b"/><text text-anchor="middle" x="-3" y="1.7" fill="#fff3ba" font-size="6">⌂</text></g>
-  ${spigots}${flowers}${markers}</svg>
+  ${spigots}${flowers}
+  ${g.built.heart && !g.plot.ribbon ? `<g data-packet="" transform="translate(${packet.x},${packet.z})"><circle r="3.3" fill="#b63a28" stroke="#ffe0a2" stroke-width=".6"/><path d="M0 -2v2.5m0 .7v.7" stroke="white" stroke-width=".9"/></g>` : ''}
+  ${markers}</svg>
   <p>${nearest(p, sites).name} · ${g.notes.length}/7 notes · ${g.valves.filter(Boolean).length}/2 vannes</p>
   <p class="hint">Touche une note, une goutte${g.built.heart ? ', une fleur orange' : ''} ou la souche pour la repérer.</p>`
 }

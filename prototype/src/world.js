@@ -24,6 +24,11 @@ export const springs = [
   { x: -38, z: 5 },
   { x: 6, z: -33 },
 ].map((pt) => ({ ...pt, name: 'Fleur de samare' }))
+export const packet = { x: 19.7, z: -12.6, name: 'Sachet de graines' }
+export const launchFlower = springs[3]
+export const clip = { x: 29.8, z: -10.2, name: 'Pince de zinc' }
+export const nest = { x: 34, z: -6.6 }
+export const spools = [-1, 1].map((side, id) => ({ id, x: nest.x + side * 3.6, z: nest.z + 0.6 }))
 export const isSpring = (p) => springs.some((o) => isNear(p, o, 1.66))
 export const maxHealth = (g) => (g.built.heart ? 400 : 300)
 export const totalWaves = (g) => (g.built.heart ? 3 : 2)
@@ -108,6 +113,23 @@ for (let i = 0; i < 140; i++) {
   )
     loot.push(p)
 }
+// Open the flight corridor after generating loot to preserve existing save IDs.
+for (const tree of [...trees]) {
+  if (dist(tree, launchFlower) < 4.8) {
+    trees.splice(trees.indexOf(tree), 1)
+    solids.splice(solids.indexOf(tree), 1)
+  }
+}
+// Append to preserve the stable numeric pickup IDs in older saves.
+for (const [x, z] of [
+  [37, -11],
+  [40, -6],
+  [29, -8],
+  [-5, 42],
+  [-12, 44],
+])
+  loot.push({ x, z, type: 'humus' })
+export const available = (g, item) => !g.taken[item.id] && (item.type !== 'humus' || g.plot.cleared)
 loot.forEach((v, id) => (v.id = id))
 export function move(p, dx, dz) {
   p.x += dx
@@ -125,7 +147,12 @@ export function move(p, dx, dz) {
     p.z *= 54 / d
   }
 }
-export const stock = { wood: ['Bois', 4], fiber: ['Fibres', 3], grain: ['Graines', 6] }
+export const stock = {
+  wood: ['Bois', 4],
+  fiber: ['Fibres', 3],
+  grain: ['Graines', 6],
+  humus: ['Humus', 2],
+}
 export const plans = [
   { id: 'bench', name: 'Établi', info: 'Ouvre les plans de la souche.', price: { wood: 4, fiber: 2 } },
   {
@@ -153,6 +180,12 @@ export const plans = [
     price: { wood: 12, fiber: 10 },
   },
   {
+    id: 'garden',
+    name: 'Potager',
+    info: 'Transforme 1 humus en 6 graines par minute. Récolte de l’humus au Potager penché ou au Compost chaud.',
+    price: { wood: 4, humus: 2 },
+  },
+  {
     id: 'repair',
     name: 'Réparer',
     info: 'Restaure 50 PV à la souche et à la palissade.',
@@ -167,6 +200,7 @@ export function canBuild(g, id) {
     if (!g.purified) return 'Vaincre la Baveuse'
     if (!g.wins) return 'Gagner un siège'
   }
+  if (id === 'garden' && !g.plot.cleared) return 'Vaincre la Fileuse'
   if (!plan) return 'Plan inconnu'
   if (id !== 'repair') {
     if (g.built[id]) return 'Construit'
@@ -175,11 +209,12 @@ export function canBuild(g, id) {
     if (id === 'lift' && !g.button.home) return 'Bouton requis'
     if (id === 'turret' && !g.built.lift) return 'Monte-charge requis'
   } else if (g.hp >= maxHealth(g) && (!g.built.wall || g.wall >= 120)) return 'Déjà intact'
-  if (Object.entries(plan.price).some(([k, n]) => g.bag[k] < n)) return 'Stock insuffisant'
+  if (Object.entries(plan.price).some(([k, n]) => (g.bag[k] || 0) < n)) return 'Stock insuffisant'
   return ''
 }
 export function quest(g, p) {
-  if (g.boss) return ['La Baveuse', g.boss]
+  if (g.boss?.state === 'web') return ['Coupe le fil', nearest(p, spools, (v) => !g.boss.cut[v.id])]
+  if (g.boss) return [g.boss.kind === 'weaver' ? 'La Fileuse' : 'La Baveuse', g.boss]
   if (!fullyOpen(g)) return ['Ouvre la vanne', nearest(p, valves, (v) => !g.valves[v.id])]
   if (!g.purified) return ['Sonne le dé', sites[0]]
   if (!g.wins) return ['Remporte un siège', door]
@@ -195,12 +230,26 @@ export function quest(g, p) {
     }
     return ['Améliore le Cœur', door]
   }
+  if (!g.plot.ribbon) return ['Tire le ruban', packet]
+  if (!g.plot.clip) return p.glide ? ['Vise la pince', clip] : ['Décolle sur la fleur', launchFlower]
+  if (!g.plot.cleared) return ['Allume le fanal', sites[1]]
+  if (!g.built.garden) {
+    for (const [k, n] of Object.entries(plans.find((v) => v.id === 'garden').price)) {
+      if ((g.bag[k] || 0) < n)
+        return [
+          k === 'wood' ? 'Ramasse du bois' : 'Ramasse de l’humus',
+          nearest(p, loot, (v) => v.type === k && available(g, v)) || door,
+        ]
+    }
+    return ['Crée ton potager', door]
+  }
   const site = nearest(p, sites, (s) => !g.notes.includes(s.id))
   return site ? ['Retrouve les sept notes', site] : ['Le jardin chante à nouveau', door]
 }
 export function objective(g, p) {
   if (g.boss) return quest(g, p)
   if (isNight(g)) return ['Protège la souche', nearest(p, g.enemies) || door]
+  if (g.built.heart) return quest(g, p)
   if (!g.built.bench || !g.built.lift || !g.built.wall) {
     for (const [k, n] of [
       ['wood', 8],
@@ -233,11 +282,19 @@ export function interaction(g, id) {
   if (p.y > 0 && g.built.heart) return ['jump', p.glide ? 'Replier' : 'Planer']
   if (b.held.includes(id)) return ['drop', isNear(p, door, 3) ? 'Livrer' : 'Poser']
 
+  if (g.boss?.state === 'web') {
+    const post = nearest(p, spools, (v) => !g.boss.cut[v.id])
+    if (post && isNear(p, post, 2)) return ['cut', 'Couper', post.id]
+  }
+  if (!isNight(g) && !g.plot.cleared) {
+    if (g.built.heart && !g.plot.ribbon && isNear(p, packet, 2)) return ['ribbon', 'Tirer']
+    if (isNear(p, sites[1])) return ['lantern', 'Fanal']
+  }
   const targets = [
-    ...sites.filter((s) => s.id !== 0 && !g.notes.includes(s.id)),
+    ...sites.filter((s) => s.id > 1 && !g.notes.includes(s.id)),
     ...(!isNight(g) ? valves.filter((v) => !g.valves[v.id]) : []),
     ...(!isNight(g) && !g.purified ? [sites[0]] : []),
-    ...loot.filter((o) => !g.taken[o.id]),
+    ...loot.filter((o) => available(g, o)),
   ]
   const near = nearest(p, targets)
   if (!g.boss && !b.home && isNear(p, b) && (!near || dist(p, b) < dist(p, near)))

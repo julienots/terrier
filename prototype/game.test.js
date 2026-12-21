@@ -1,3 +1,5 @@
+import { weaver } from './src/potager.js'
+import { Group } from 'three'
 import { Model, resource } from './src/models.js'
 import { mushroom, daisy, underbrush } from './src/botany.js'
 import test from 'node:test'
@@ -13,6 +15,13 @@ import {
   move,
   valves,
   springs,
+  packet,
+  clip,
+  nest,
+  spools,
+  launchFlower,
+  canBuild,
+  available,
   maxHealth,
   quest,
 } from './src/world.js'
@@ -76,13 +85,13 @@ test('le départ du second laisse le bouton disponible', () => {
   run(g, 6, { dx: -1, dz: 0 })
   assert.equal(g.button.home, true)
 })
-test('les notes en exploration sont uniques et la première reste au gardien', () => {
+test('les deux gardiennes protègent leurs notes, les cinq autres restent en libre accès', () => {
   const g = createGame()
   for (const s of sites) {
     visit(g, s)
     visit(g, s)
   }
-  assert.deepEqual(g.notes, [1, 2, 3, 4, 5, 6])
+  assert.deepEqual(g.notes, [2, 3, 4, 5, 6])
   const p = { x: 0, z: 0 }
   move(p, 60, 0)
   assert.equal(Math.hypot(p.x, p.z), 54)
@@ -151,7 +160,7 @@ test('les anciennes sauvegardes gardent leur note, leur sac et leurs travaux', (
   assert.equal(h.bag.wood, 16)
   assert.ok(h.built.bench)
   assert.deepEqual(h.valves, [false, false])
-  assert.equal(h.version, 2)
+  assert.equal(h.version, 3)
 })
 test('les vannes sont communes, seul l’hôte à portée de la cloche décide de la nuit', () => {
   const g = createGame()
@@ -390,4 +399,195 @@ test('les pétales, les lamelles et les feuilles ne produisent pas de sommet inv
     (x, z) => Math.abs(x + z) % 4,
   )
   checkGeometry(field.mesh().geometry)
+})
+
+function secondChapter() {
+  const g = createGame()
+  Object.assign(g.players[0], door)
+  g.hp = 400
+  g.valves = [true, true]
+  g.purified = true
+  g.notes = [0]
+  g.wins = 1
+  g.built = { bench: true, heart: true, wall: true }
+  return g
+}
+function startWeb() {
+  const g = secondChapter()
+  g.plot.ribbon = g.plot.clip = true
+  Object.assign(g.players[0], sites[1])
+  act(g, 0, 'weave')
+  return g
+}
+test('du Cœur II à la récolte, à pied et en samare, même sans munitions', () => {
+  const g = secondChapter(),
+    p = g.players[0]
+  const press = (cmd) => act(g, 0, cmd)
+  const walk = (target) => {
+    for (let i = 0; i < 600; i++) {
+      const d = dist(p, target)
+      if (d < 0.1) return
+      tick(g, [{ dx: (target.x - p.x) / d, dz: (target.z - p.z) / d }], 1 / 60)
+    }
+    assert.fail('Cible inaccessible ' + JSON.stringify(target))
+  }
+  assert.equal(quest(g, p)[1], packet)
+  walk(packet)
+  press('use')
+  assert.equal(quest(g, p)[1], launchFlower)
+  walk(launchFlower)
+  press('use')
+  run(g, 0.5)
+  assert.equal(quest(g, p)[1], clip)
+  run(g, 6)
+  assert.ok(g.plot.clip && !p.glide)
+  assert.equal(quest(g, p)[1], sites[1])
+  walk(sites[1])
+  press('weave')
+  assert.equal(g.boss.max, 360)
+  let pairs = 0
+  for (let i = 0; i < 80 && g.boss; i++) {
+    if (g.boss.state === 'web') {
+      for (const post of spools) {
+        walk(post)
+        assert.equal(interaction(g, 0)[0], 'cut')
+        press('use')
+      }
+      pairs++
+      walk(nest)
+      assert.equal(g.boss.state, 'stunned')
+    }
+    press('attack')
+    run(g, 0.5)
+  }
+  assert.ok(g.plot.cleared)
+  assert.equal(pairs, 2)
+  assert.equal(g.bag.humus, 5)
+  assert.deepEqual(g.notes, [0, 1])
+  assert.equal(g.wins, 1)
+  assert.equal(g.day, 2)
+  assert.equal(g.wave, 0)
+  assert.equal(quest(g, p)[1].type, 'wood')
+  walk(quest(g, p)[1])
+  press('use')
+  walk(door)
+  press('build:garden')
+  press('build:garden')
+  assert.ok(g.built.garden)
+  assert.equal(g.bag.humus, 3)
+  assert.equal(g.bag.wood, 0)
+  run(g, 59)
+  assert.equal(g.bag.grain, 0)
+  const loaded = restoreGame(JSON.parse(JSON.stringify(g)))
+  run(loaded, 1)
+  assert.equal(loaded.bag.grain, 6)
+  assert.equal(loaded.bag.humus, 2)
+  run(loaded, 181)
+  assert.equal(loaded.bag.grain, 18)
+  assert.equal(loaded.bag.humus, 0)
+  const soil = loot.find((v) => v.type === 'humus')
+  visit(loaded, soil)
+  assert.equal(loaded.bag.humus, 2)
+  assert.ok(!available(loaded, soil))
+  run(loaded, 91)
+  assert.ok(available(loaded, soil))
+  assert.equal(loaded.bag.grain, 24)
+})
+test('un départ au bord de la fleur rejoint la pince, le passage à pied ne suffit pas', () => {
+  for (let i = 0; i < 12; i++) {
+    const g = secondChapter()
+    visit(g, packet)
+    visit(g, clip)
+    run(g, 0.25)
+    assert.ok(!g.plot.clip)
+    visit(g, { x: launchFlower.x + 1.65 * Math.sin(i), z: launchFlower.z + 1.65 * Math.cos(i) })
+    run(g, 2)
+    assert.ok(g.plot.clip)
+  }
+})
+test('la mèche exige le vol et le fanal exige la présence de l’hôte', () => {
+  const g = secondChapter()
+  g.duo = true
+  visit(g, sites[1])
+  act(g, 0, 'weave')
+  assert.equal(g.boss, null)
+  assert.ok(canBuild(g, 'garden'))
+  assert.ok(!available(g, loot.at(-1)))
+  visit(g, door)
+  g.plot.ribbon = g.plot.clip = true
+  visit(g, sites[1], 1)
+  act(g, 1, 'weave')
+  act(g, 0, 'weave')
+  assert.equal(g.boss, null)
+  visit(g, sites[1])
+  act(g, 0, 'weave')
+  assert.equal(g.boss.max, 540)
+  g.boss.hp = 405
+  unplug(g)
+  assert.equal(g.boss.hp, 270)
+  visit(g, door)
+  run(g, 6.1)
+  assert.equal(g.boss, null)
+  assert.ok(!g.plot.cleared && g.plot.clip)
+  assert.deepEqual(g.notes, [0])
+  assert.equal(g.day, 2)
+})
+test('le bond de la Fileuse reste annoncé, inflige 16 dégâts et peut être esquivé', () => {
+  for (const dodge of [true, false]) {
+    const g = startWeb(),
+      p = g.players[0]
+    run(g, 1.7)
+    assert.equal(g.boss.state, 'windup')
+    const at = { ...g.boss.landing }
+    assert.ok(dist(at, g.boss) <= 4 && dist(at, p) < 0.01)
+    if (dodge) act(g, 0, 'dodge')
+    run(g, 1.5)
+    assert.equal(g.boss.state, 'rest')
+    assert.ok(dist(at, g.boss) < 0.001)
+    assert.equal(p.hp, dodge ? 100 : 84)
+  }
+})
+test('une sauvegarde 0.3 conserve la note du potager sans la dupliquer, même après une reprise entre deux fils', () => {
+  const old = secondChapter()
+  old.version = 2
+  delete old.plot
+  old.notes = [0, 1, 5]
+  old.bag.grain = 9
+  const g = restoreGame(old)
+  assert.deepEqual(g.notes, [0, 1, 5])
+  assert.equal(quest(g, g.players[0])[1], packet)
+  g.plot.ribbon = g.plot.clip = true
+  visit(g, sites[1])
+  act(g, 0, 'weave')
+  g.boss.hp = 183
+  act(g, 0, 'attack')
+  assert.equal(g.boss.hp, 180)
+  run(g, 1)
+  act(g, 0, 'attack')
+  assert.equal(g.bag.grain, 8)
+  visit(g, spools[0])
+  const h = restoreGame(JSON.parse(JSON.stringify(g)))
+  assert.equal(quest(h, h.players[0])[1], spools[1])
+  visit(h, spools[1])
+  run(h, 0.5)
+  assert.ok(h.boss.state === 'stunned' && h.boss.left > 5.9)
+  h.boss.hp = 8
+  act(h, 0, 'attack')
+  assert.ok(h.plot.cleared)
+  assert.deepEqual(h.notes, [0, 1, 5])
+  visit(h, sites[1])
+  act(h, 0, 'weave')
+  assert.equal(h.boss, null)
+})
+test('la Fileuse et les mottes ont une géométrie valide à chaque pose', () => {
+  checkGeometry(resource('humus').geometry)
+  const spider = weaver(() => new Group())
+  for (const state of ['leap', 'windup', 'rest', 'web', 'stunned']) {
+    spider.userData.pose({ state, y: state === 'leap' ? 2.7 : 0, flash: 0.1 }, 1.6)
+    spider.updateMatrixWorld()
+    spider.traverse((o) => {
+      if (o.isMesh) checkGeometry(o.geometry)
+      assert.ok(o.matrixWorld.elements.every(Number.isFinite))
+    })
+  }
 })

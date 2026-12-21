@@ -1,4 +1,4 @@
-import { clamp, dist, isNear, nearest, sites, solids, landmarks, move } from './world.js'
+import { clamp, dist, isNear, nearest, sites, solids, landmarks, move, nest } from './world.js'
 
 // The thimble is both a visible piece of scenery and the anvil for the second phase.
 export const thimble = landmarks[0]
@@ -21,10 +21,17 @@ export function newGuardian() {
     victims: [],
   }
 }
+export const impactRadius = 2
+export const leapTime = 0.46
+export function newWeaver() {
+  return { ...newGuardian(), ...nest, kind: 'weaver', hp: 360, max: 360, cut: [false, false], y: 0 }
+}
+const center = (b) => (b.kind === 'weaver' ? nest : arena)
 export function resizeGuardian(g) {
   const b = g.boss
   if (!b) return
-  const max = g.duo && g.players.every((p) => isNear(p, arena, 12)) ? 360 : 240
+  const solo = b.kind === 'weaver' ? 360 : 240
+  const max = g.duo && g.players.every((p) => isNear(p, center(b), 12)) ? solo * 1.5 : solo
   if (max !== b.max) {
     // Preserve damage as a fraction. Joining repeatedly must not heal or kill the boss.
     b.hp = (b.hp / b.max) * max
@@ -35,6 +42,7 @@ export function hitGuardian(b, amount) {
   if (protectedByShell(b)) return
   b.hp = Math.max(b.state === 'stunned' ? 0 : b.max / 2, b.hp - amount)
   b.flash = 0.18
+  if (b.kind === 'weaver' && b.hp === b.max / 2 && b.state !== 'stunned') raiseWeb(b)
 }
 function transition(b, state, left) {
   b.state = state
@@ -43,7 +51,7 @@ function transition(b, state, left) {
 export function advanceGuardian(g, players, dt) {
   const b = g.boss
   resizeGuardian(g)
-  const target = nearest(b, players, (p) => p.hp > 0 && isNear(p, arena, 12))
+  const target = nearest(b, players, (p) => p.hp > 0 && isNear(p, center(b), 12))
   b.flash = Math.max(0, b.flash - dt)
   if (!target) {
     b.absent += dt
@@ -51,6 +59,7 @@ export function advanceGuardian(g, players, dt) {
   }
   b.absent = 0
   b.left -= dt
+  if (b.kind === 'weaver') return advanceWeaver(b, target, players, dt)
   if (b.state === 'retreat') {
     // Retrace the last rush to give players time to line up the next one.
     const d = dist(b, b.start)
@@ -130,4 +139,74 @@ export function advanceGuardian(g, players, dt) {
     b.x = arena.x + (b.x - arena.x) * factor
     b.z = arena.z + (b.z - arena.z) * factor
   }
+}
+
+function raiseWeb(b) {
+  b.start = { x: b.x, z: b.z, y: b.y }
+  b.cut = [false, false]
+  transition(b, 'reel', 0.8)
+}
+export function cutThread(b, i) {
+  if (b.state !== 'web' || b.cut[i]) return
+  b.cut[i] = true
+  if (b.cut.every(Boolean)) {
+    transition(b, 'fall', 0.45)
+    return true
+  }
+  return false
+}
+// Hold the same landing point from warning to impact, even if the target dodges.
+function advanceWeaver(b, target, players, dt) {
+  if (b.state === 'web') return
+  if (b.state === 'reel') {
+    const k = clamp(1 - b.left / 0.8, 0, 1)
+    b.x = b.start.x + (nest.x - b.start.x) * k
+    b.z = b.start.z + (nest.z - b.start.z) * k
+    b.y = b.start.y + (3 - b.start.y) * k
+    if (b.left <= 0) transition(b, 'web', 0)
+    return
+  }
+  if (b.state === 'fall') {
+    b.y = 3 * (1 - clamp(1 - b.left / 0.45, 0, 1) ** 2)
+    if (b.left <= 0) {
+      transition(b, 'stunned', 6)
+      return 'stunned'
+    }
+    return
+  }
+  if (b.state === 'stunned') {
+    if (b.left <= 0) raiseWeb(b)
+    return
+  }
+  if (b.state === 'rest') {
+    if (b.left <= 0) transition(b, 'seek', 0.8)
+    return
+  }
+  if (b.state === 'seek') {
+    b.angle = Math.atan2(target.x - b.x, target.z - b.z)
+    if (b.left <= 0) {
+      const d = Math.min(4, dist(b, target))
+      b.start = { x: b.x, z: b.z }
+      b.landing = { x: b.x + Math.sin(b.angle) * d, z: b.z + Math.cos(b.angle) * d }
+      transition(b, 'windup', 1)
+    }
+    return
+  }
+  if (b.state === 'windup') {
+    if (b.left <= 0) transition(b, 'leap', leapTime)
+    return
+  }
+  const k = clamp(1 - b.left / leapTime, 0, 1)
+  b.x = b.start.x + (b.landing.x - b.start.x) * k
+  b.z = b.start.z + (b.landing.z - b.start.z) * k
+  b.y = 2.7 * Math.sin(Math.PI * k)
+  if (b.left > 0) return
+  b.y = 0
+  for (const p of players) {
+    if (!p.hp || p.inv > 0 || p.y > 1.18 || !isNear(p, b, impactRadius)) continue
+    p.hp = Math.max(0, p.hp - 16)
+    p.inv = 0.7
+    if (!p.hp) p.down = 4
+  }
+  transition(b, 'rest', 1.45)
 }
