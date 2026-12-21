@@ -2,9 +2,13 @@
 
 Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantesque, une souche creuse à agrandir, de l'exploration et de l'automatisation le jour, la défense de la base la nuit. Jouable seul ou à deux sur la même partie (rejoindre et quitter à tout moment).
 
-## [Prototype 3D jouable · 0.2](prototype/README.md)
+## [Prototype 3D jouable · 0.3](prototype/README.md)
 
 Le premier jardin de **Terrier · Les sept notes** est jouable dans un navigateur, en solo ou en duo par code. Explore les sept lieux sans chargement, récupère le bouton, équipe la souche et défends-la de nuit.
+
+![Le jardin de Terrier en jeu, version 0.3](prototype/captures/jardin.jpg)
+
+Dans **Pause**, choisis la qualité visuelle du jardin ou passe en **Mode photo** pour cadrer ton renard et enregistrer une image sans interface.
 
 Touche le livre doré ou appuie sur **J** pour commencer **Le chant du dé**. Ouvre les deux vannes, attire la Baveuse contre le dé et améliore le Cœur de la souche après un siège réussi. Une fois la samare débloquée, les fleurs orange permettent de survoler le jardin.
 

@@ -1,7 +1,10 @@
+import { fox } from './fox.js'
+import { common } from './surfaces.js'
+import { lens } from './lens.js'
 import { adventure } from './adventure.js'
 import * as T from 'three'
 import { garden } from './garden.js'
-import { vec, attach, button, resource, fox, critter } from './models.js'
+import { vec, attach, button, resource, critter } from './models.js'
 import { rng, loot, sites, dist, height, floor, solids, landmarks, clamp } from './world.js'
 function glowTexture() {
   const el = document.createElement('canvas')
@@ -22,7 +25,7 @@ function glowTexture() {
 }
 const blend = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t)
 export function makeView(canvas) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   const gl = renderer.getContext(),
     info = gl.getExtension('WEBGL_debug_renderer_info')
   const low = !!(info && /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
@@ -32,14 +35,20 @@ export function makeView(canvas) {
   const sun = new T.DirectionalLight(0xffdf96, 2.34),
     sky = new T.HemisphereLight(0xfff8de, 0xffd0ac, 1.66)
   scene.add(sky, sun, sun.target)
-  renderer.shadowMap.enabled = !low
+  let quality = low || matchMedia('(pointer:coarse)').matches ? 1 : 2
+  try {
+    const saved = localStorage.getItem('terrier.graphics')
+    if (['0', '1', '2'].includes(saved)) quality = Number(saved)
+  } catch {}
+  const shoot = lens(renderer, scene, camera)
+  renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
-  sun.castShadow = !low
-  sun.shadow.mapSize.set(1024, 1024)
+  sun.castShadow = true
+  sun.shadow.mapSize.setScalar(low ? 768 : 1536)
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 65 })
-  sun.shadow.normalBias = 0.026
+  sun.shadow.normalBias = 0.017
   sun.shadow.bias = -0.00038
-  scene.fog = new T.FogExp2(0xffedb5, 0.039)
+  scene.fog = new T.FogExp2(0xffedb5, 0.026)
   const dome = new T.Mesh(
     new T.SphereGeometry(76, 20, 16),
     new T.ShaderMaterial({
@@ -49,22 +58,34 @@ export function makeView(canvas) {
       vertexShader:
         'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: `varying vec3 v;uniform vec3 top;uniform vec3 sunset;
-  void main(){ vec3 d=normalize(v);float p=max(0.,dot(d,normalize(vec3(-.6,.4,-1.))));
+  void main(){ vec3 d=normalize(v);float p=max(0.,dot(d,normalize(vec3(.88,1.,-.73))));
   gl_FragColor=vec4(mix(sunset,top,smoothstep(.04,.77,d.y))+vec3(1.,.77,.5)*pow(p,60.),1.);
   #include <colorspace_fragment>
   }`,
     }),
   )
   scene.add(dome)
+  function setQuality(index) {
+    quality = index
+    try {
+      localStorage.setItem('terrier.graphics', String(index))
+    } catch {}
+    resize()
+  }
   function resize() {
+    renderer.shadowMap.enabled = sun.castShadow = quality > 0
     const w = innerWidth,
       h = innerHeight
     renderer.setPixelRatio(
-      Math.min(low ? 0.85 : 1.55, devicePixelRatio, Math.sqrt((low ? 510000 : 1800000) / (w * h))),
+      Math.min(
+        [1, 1.3, 1.75][quality],
+        devicePixelRatio,
+        Math.sqrt([410000, low ? 650000 : 1100000, 2150000][quality] / (w * h)),
+      ),
     )
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    camera.fov = w < h ? 68 : 54
+    camera.fov = w < h ? 63 : 49
     camera.updateProjectionMatrix()
   }
   resize()
@@ -86,9 +107,10 @@ export function makeView(canvas) {
     scene.add(disc)
     return disc
   }
-  const characterShadows = [shadow(2.42), shadow(2.42)],
+  const characterShadows = [shadow(3.47), shadow(3.47)],
     disk = attach(scene, button())
   const items = { wood: resource('wood'), fiber: resource('fiber'), grain: resource('grain') }
+  const distant = { wood: resource('wood', true), grain: resource('grain', true), fiber: items.fiber }
   const sparkle = new T.SpriteMaterial({
     map,
     transparent: true,
@@ -109,11 +131,12 @@ export function makeView(canvas) {
     [-1.04, 2.17, 2.84],
     [-4.85, 2.6, 2.84],
   ].map((p) => glow(scene, ...p, 1.24))
+  const lamp = attach(scene, new T.PointLight(0xffbf6a, 0, 4))
   const porch = attach(scene, new T.PointLight(0xff9827, 6, 9), -3, 2.65, 4.25)
   const resources = loot.map(({ x, z, type }) => {
     const m = attach(scene, items[type].clone(), x, height(x, z) + 0.027, z)
-    glow(m, 0, 1, 0, 0.49)
-    const pad = attach(m, new T.Mesh(new T.PlaneGeometry(1.92, 1.35), shadowMat), 0, 0.017, 0)
+    glow(m, 0, 1, 0, 0.31)
+    const pad = attach(m, new T.Mesh(new T.PlaneGeometry(2.43, 1.73), shadowMat), 0, 0.017, 0)
     pad.rotation.x = -Math.PI * 0.5
     return m
   })
@@ -158,35 +181,44 @@ export function makeView(canvas) {
     combat = 0,
     night = 0,
     clock = 0
-  function render(g, id, yaw, pitch, dt) {
+  function render(g, id, yaw, pitch, dt, zoom = 0) {
     clock += dt
     const player = g.players[id],
       level = floor(player.x, player.z)
     const nightTarget = g.time >= 720 ? 1 : clamp((g.time - 600) / 120, 0, 1) * 0.92
-    night += Math.min(dt * 1.52, 1) * (nightTarget - night)
-    const tone = blend(0xffefb8, 0x1c3459, night)
+    night += Math.min(dt * 2.8, 1) * (nightTarget - night)
+    common.forestTime.value = clock
+    common.darkness.value = night
+    const tone = blend(0xc5cba7, 0x0d2752, night)
     scene.fog.color.copy(tone)
     dome.material.uniforms.top.value.copy(blend(0x76c7df, 0x060b30, night))
     dome.material.uniforms.sunset.value.copy(tone)
-    sky.color.copy(blend(0xfff8ef, 0x99b3ea, night))
-    sky.groundColor.copy(blend(0xffd3aa, 0x8679c2, night))
-    sky.intensity = 1.59 - night * 0.56
-    sun.color.copy(blend(0xffe5a9, 0x739aff, night))
-    sun.intensity = 2.36 - night * 0.76
+    sky.color.copy(blend(0xe0f3ff, 0x95bafa, night))
+    sky.groundColor.copy(blend(0xf3c798, 0x916a99, night))
+    sky.intensity = 1.25 - night * 0.37
+    sun.color.copy(blend(0xffdfa0, 0x72a0ff, night))
+    sun.intensity = 3.5 - night * 1.94
     sun.target.position.set(player.x, level, player.z)
-    sun.position.copy(sun.target.position).add(vec(-12, 19, -9))
-    porch.intensity = 5 + night * 34
-    sparkle.opacity = 0.79 + 0.087 * Math.sin(clock * 4)
+    sun.position.copy(sun.target.position).add(vec(16.72, 19, -13.87))
+    porch.intensity = 8 + night * 32
+    lamp.position.set(player.x + 0.74, level + player.y + 1.94, player.z + 1.23)
+    lamp.intensity = 0.33 + night * (2.5 + 0.15 * Math.sin(clock * 6))
+    lamp.distance = 5.1
+    sparkle.opacity = 0.49 + night * 0.33 + 0.085 * Math.sin(clock * 4)
     halos.forEach((s) => s.scale.setScalar(0.9 + night * 1.41))
     pollen.position.set(
       Math.sin(clock * 0.31) * 1.6,
       Math.cos(clock * 0.8) * 0.54,
       Math.cos(clock * 0.24) * 1.5,
     )
-    pollen.material.size = 0.21 + 0.17 * night
+    pollen.material.size = 0.12 + 0.23 * night
     resources.forEach((m, i) => {
-      m.visible = !g.taken[i] && dist(player, loot[i]) < 22
-      if (m.visible) m.children[0].position.y = 1.09 + 0.13 * Math.cos(i + clock * 3)
+      const d = dist(player, loot[i])
+      m.visible = !g.taken[i] && d < 22
+      if (!m.visible) return
+      m.castShadow = d < 10
+      m.geometry = (d > 9 ? distant : items)[loot[i].type].geometry
+      m.children[0].position.y = 1.09 + 0.13 * Math.cos(i + clock * 3)
     })
     gems.forEach((m, i) => {
       m.visible = i !== 0 && !g.notes.includes(i)
@@ -201,12 +233,12 @@ export function makeView(canvas) {
       const p = g.players[i],
         sh = characterShadows[i]
       sh.visible = m.visible = i === 0 || g.duo
+      if (!m.visible) return
       const floorY = floor(p.x, p.z)
       sh.position.set(p.x, floorY + 0.053, p.z)
       m.position.set(p.x, floorY, p.z)
-      m.rotation.y = p.angle
       m.rotation.z = p.down ? 1.39 : 0
-      m.userData.animate(p, clock, b.held.includes(i))
+      m.userData.animate(p, clock, b.held.includes(i), dt)
     })
     enemies.forEach(({ base, bar }, i) => {
       const e = g.enemies[i]
@@ -232,9 +264,13 @@ export function makeView(canvas) {
     flight += ((player.glide ? 1 : 0) - flight) * alpha
     combat += ((g.boss ? 1 : 0) - combat) * alpha
     lift += (player.y - lift) * Math.min(1, alpha * 1.9)
-    const reach = (innerWidth < innerHeight ? 7.2 : 6.25) + 3 * flight + 2.55 * combat
-    const target = vec(player.x, level + 1.49 + lift * (0.32 + 0.65 * flight), player.z)
-    const inclination = clamp(pitch + 0.13 * flight + 0.24 * combat, -0.21, 1.15)
+    const reach = zoom ? zoom : (innerWidth < innerHeight ? 5.65 : 5.38) + 3 * flight + 3.7 * combat
+    const target = vec(
+      player.x,
+      level + (zoom ? 1.34 + player.y : 1.52 + lift * (0.32 + 0.65 * flight)),
+      player.z,
+    )
+    const inclination = clamp(pitch + (zoom ? 0 : 0.13 * flight + 0.24 * combat), -0.21, 1.15)
     const vector = vec(
       Math.sin(yaw) * Math.cos(inclination),
       Math.sin(inclination),
@@ -276,7 +312,13 @@ export function makeView(canvas) {
     updateGarden(g, clock, player, camera.position.distanceTo(target))
     camera.lookAt(target)
     dome.position.copy(camera.position)
-    renderer.render(scene, camera)
+    if (quality === 0) renderer.render(scene, camera)
+    else
+      shoot(
+        camera.position.distanceTo(target),
+        zoom ? 1.5 : 0.89 - combat * 0.69 - flight * 0.51,
+        quality,
+      )
   }
   function project(o, y = 1.65) {
     const v = vec(o.x, floor(o.x, o.z) + y, o.z).project(camera)
@@ -284,5 +326,12 @@ export function makeView(canvas) {
       ? [((v.x + 1) * innerWidth) / 2, ((1 - v.y) * innerHeight) / 2]
       : null
   }
-  return { render, project }
+  return {
+    render,
+    project,
+    setQuality,
+    get quality() {
+      return quality
+    },
+  }
 }

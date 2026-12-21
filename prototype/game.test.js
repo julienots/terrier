@@ -1,3 +1,5 @@
+import { Model, resource } from './src/models.js'
+import { mushroom, daisy, underbrush } from './src/botany.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, restoreGame, act, tick, unplug, idle } from './src/game.js'
@@ -359,4 +361,33 @@ test('du jardin neuf au premier vol en solo, uniquement par les commandes du jeu
   press('use')
   run(g, 1, { dx: 1, dz: 0 })
   assert.ok(p.glide && p.y > 6)
+})
+
+function checkGeometry(geometry) {
+  const { position, normal, color } = geometry.attributes
+  assert.ok(position.count > 0)
+  for (const attribute of [normal, color, position]) {
+    assert.equal(attribute.count, position.count)
+    assert.ok(attribute.array.every(Number.isFinite))
+  }
+  assert.ok(geometry.index.array.every((i) => i < position.count))
+}
+test('les trois types de ressources ont un modèle valide au loin comme de près', () => {
+  for (const type of ['wood', 'grain', 'fiber']) {
+    const near = resource(type).geometry,
+      far = resource(type, true).geometry
+    checkGeometry(near)
+    checkGeometry(far)
+    if (type !== 'fiber') assert.ok(far.index.count < near.index.count)
+  }
+})
+test('les pétales, les lamelles et les feuilles ne produisent pas de sommet invalide', () => {
+  const field = new Model()
+  daisy(field, 2, 1, -1, 4, true)
+  mushroom(field, 1, 1, 3, 2, true)
+  underbrush(
+    () => field,
+    (x, z) => Math.abs(x + z) % 4,
+  )
+  checkGeometry(field.mesh().geometry)
 })

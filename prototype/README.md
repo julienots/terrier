@@ -1,6 +1,6 @@
 # Terrier · Les sept notes
 
-Prototype 0.2 d’un jeu d’aventure 3D en français. Les sept lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
+Prototype 0.3 d’un jeu d’aventure 3D en français. Les sept lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
 
 ## Lancer le jeu
 
@@ -13,8 +13,24 @@ npm start
 
 Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. Le port se règle via la variable `PORT`. Le serveur prépare les ressources au démarrage. Le redémarrer pour prendre en compte des modifications.
 
-- `npm run build` crée `dist/Terrier.html`, qui contient les polices, l’illustration d’accueil et le code du jeu. Ouvrir ce fichier dans un navigateur pour jouer en solo hors ligne. La conservation des sauvegardes locales dépend alors des autorisations de stockage du navigateur pour les fichiers.
+- `npm run build` crée `dist/Terrier.html`, qui contient les polices, les textures, l’illustration d’accueil et le code du jeu. Ouvrir ce fichier dans un navigateur pour jouer en solo hors ligne. La conservation des sauvegardes locales dépend alors des autorisations de stockage du navigateur pour les fichiers.
 - `npm test` exécute les scénarios de collecte, de construction, de coopération, de combat, de vol et de reprise des sauvegardes.
+
+## Le jardin en images
+
+| Le jour | La nuit |
+|---|---|
+| ![Sureau sur le chemin de la souche](captures/jardin.jpg) | ![Lucioles et lanternes au pied de la souche](captures/lanternes.jpg) |
+
+**Pause → Qualité** permet de choisir le niveau de rendu. Le jeu mémorise ce réglage sur l’appareil quand le stockage local est disponible.
+
+| Mode | Rendu |
+|---|---|
+| Léger | Définition réduite, textures et reflets de la mare, sans flou ni ombres dynamiques. |
+| Équilibré | Ombres dynamiques, lumière filtrée par les feuilles et profondeur de champ. Choix initial sur écran tactile ou en rendu logiciel. |
+| Cinéma | Davantage d’échantillons pour les rayons de lumière et le flou. Définition jusqu’à 2,15 mégapixels selon l’écran. |
+
+**Pause → Mode photo** ou **C** masque l’interface et place la caméra face au renard. Faire glisser le décor pour tourner, ajuster le zoom puis choisir **Photo** pour télécharger un PNG. **Retour**, **Échap** ou **C** rétablit la caméra. Le temps s’arrête en solo. En duo la partie continue pour les deux joueurs.
 
 ## Première partie
 
@@ -32,7 +48,7 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 - Après une victoire contre la Baveuse et au moins un siège réussi, l’hôte peut construire le **Cœur II** à la souche avec un établi, 12 bois et 10 fibres. Des volets en pétales s’ouvrent. La souche passe à 400 PV et les sièges comptent trois vagues.
 - Sur une des huit fleurs orange indiquées sur la carte, toucher **Décoller** puis diriger le vol avec le joystick. Ailleurs, sauter puis toucher **Planer** en l’air. **Replier** accélère la descente.
 
-| La Baveuse prépare sa charge | Premier vol en samare |
+| La Baveuse prépare sa charge (0.2) | Premier vol en samare (0.2) |
 |---|---|
 | ![La piste rouge traverse la clairière jusqu’au dé](captures/baveuse.jpg) | ![Sureau décolle devant les volets ouverts de la souche](captures/samare.jpg) |
 
@@ -62,10 +78,10 @@ L’hôte lance la partie, ouvre **Groupe** et sélectionne **Créer le code**. 
 
 L’hôte simule les deux personnages, les constructions et la nuit. Le serveur transfère les entrées de l’invité et les états calculés par l’hôte. Quitter en tant qu’invité libère la seconde place. Fermer le jeu de l’hôte interrompt la session. La partie reprend depuis la sauvegarde du navigateur de l’hôte, mise à jour toutes les deux secondes et lors d’une sortie normale. Les menus suspendent uniquement le jeu solo.
 
-Les sauvegardes 0.1 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les deux vannes et le duel restent à faire, même si la note du dé était déjà acquise. Les deux joueurs doivent charger la même version du jeu.
+Les sauvegardes 0.1 et 0.2 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les joueurs venant de la version 0.1 ont toujours les deux vannes et le duel à faire, même si la note du dé était déjà acquise. Les deux joueurs doivent charger la même version du jeu.
 
 ## Limites de cette version
 
 Le prototype web utilise Three.js et un petit relais Node.js. Le projet Unity natif, les comptes et sauvegardes cloud, les sacs individuels, la reconnexion automatique et les protections d’un service en production restent à développer. La carte est réduite. La clairière est le premier lieu avec un gardien. Les six autres lieux ont chacun un repère et une note. Leurs gardiens, déplacements spécialisés et chaînes de production sont décrits dans le [dossier de conception](../conception/Terrier.md). Les constructions utilisent des emplacements fixes. Le coût des cordes du Cœur II est inclus dans les 10 fibres.
 
-La couverture vient de l’illustration originale du dossier de conception. Les modèles et animations du jeu sont construits en code dans `src/models.js`, `src/garden.js`, `src/adventure.js` et `src/view.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.
+La couverture vient de l’illustration originale du dossier de conception. Les textures de terrain et d’écorce sont [créditées ici](textures/credits.md). Le jardin, la végétation et les renards sont modélisés en code dans `src/garden.js`, `src/botany.js`, `src/fox.js`, `src/models.js` et `src/adventure.js`. Les effets de lumière, de profondeur et d’eau sont dans `src/view.js`, `src/surfaces.js`, `src/lens.js` et `src/pond.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.

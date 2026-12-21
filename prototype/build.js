@@ -14,11 +14,13 @@ export async function bundle() {
     build({
       entryPoints: ['src/main.js'],
       bundle: true,
+      loader: { '.webp': 'dataurl' },
       format: 'iife',
       minify: true,
       write: false,
       target: 'es2020',
     }),
+    load('textures/credits.md'),
     ...['three', '@fontsource/nunito', '@fontsource/fraunces'].map((name) =>
       load('node_modules/' + name + '/LICENSE'),
     ),

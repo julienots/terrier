@@ -38,7 +38,7 @@ let game,
   playing = false,
   dialog = '',
   yaw = 0,
-  pitch = 0.29,
+  pitch = 0.18,
   toastTime = 0,
   lastSignal = 0,
   previousHp = 100,
@@ -168,7 +168,7 @@ async function start(fresh = false, joinCode = '') {
   }
   show('#loading', false)
   yaw = 0
-  pitch = 0.29
+  pitch = 0.18
   lastSignal = 0
   lastPhase = -1
   guide = null
@@ -200,6 +200,72 @@ function enter() {
   playTone(294)
   setTimeout(() => playTone(440), 200)
 }
+let photo = null
+const settings = ['Léger', 'Équilibré', 'Cinéma']
+function graphics() {
+  const hints = [
+    'Résolution réduite, sans flou ni ombres dynamiques.',
+    'Ombres du feuillage, rayons de lumière et flou d’arrière-plan.',
+    'Définition et précision des effets accrues sur les écrans compatibles.',
+  ]
+  panel(
+    'graphics',
+    'Qualité visuelle',
+    settings
+      .map(
+        (name, i) =>
+          '<div class="row"><div><b>' +
+          name +
+          '</b><small>' +
+          hints[i] +
+          '</small></div>' +
+          button('quality' + i, view.quality === i ? 'Actif' : 'Choisir', view.quality === i) +
+          '</div>',
+      )
+      .join('') + button('pause', 'Retour'),
+  )
+}
+function enterPhoto() {
+  resetInput()
+  close()
+  photo = { yaw, pitch }
+  yaw = game.players[id].angle + 0.28
+  pitch = 0.065
+  show('#hud', false)
+  show('#photo', true)
+}
+function leavePhoto() {
+  if (!photo) return
+  yaw = photo.yaw
+  pitch = photo.pitch
+  photo = null
+  resetInput()
+  show('#hud', playing)
+  show('#photo', false)
+}
+function draw(dt) {
+  const zoom = photo ? 8.5 - Number($('#zoom').value) * 0.062 : 0
+  view.render(game, id, yaw, pitch, dt, zoom)
+}
+$('#leave-photo').onclick = leavePhoto
+$('#snap').onclick = () => {
+  if (!photo) return
+  const btn = $('#snap')
+  btn.disabled = true
+  draw(0)
+  $('#world').toBlob((blob) => {
+    btn.disabled = false
+    if (!blob) {
+      label('#snap', 'Réessayer')
+      return
+    }
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = 'Terrier-Jour-' + game.day + '-' + Date.now() + '.png'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  }, 'image/png')
+}
 function pauseMenu() {
   save()
   const saveInfo = id
@@ -215,6 +281,8 @@ function pauseMenu() {
       (game.duo ? ' Le monde continue pendant ce menu.' : '') +
       '</p>' +
       button('back', 'Reprendre', true) +
+      button('photo', 'Mode photo') +
+      button('graphics', 'Qualité · ' + settings[view.quality]) +
       button('help', 'Commandes') +
       button('audio', sound ? 'Couper le son' : 'Activer le son') +
       button('screen', 'Plein écran') +
@@ -228,6 +296,7 @@ function controls() {
     'Commandes',
     `<p>Déplace-toi avec le joystick ou les touches ZQSD, WASD ou les flèches. Fais glisser le décor pour tourner la caméra.</p>
  <p><b>E</b> pour utiliser le bouton doré, <b>Espace</b> pour sauter, <b>F</b> pour frapper ou tirer une graine à distance et <b>Maj</b> pour esquiver.</p>
+ <p><b>C</b> active le mode photo. Glisse pour tourner autour de ton renard et touche Photo pour enregistrer l’image.</p>
  <p><b>J</b> ouvre le carnet de quête et <b>M</b> la carte. Touche l’objectif pour réorienter la vue. Approche de la porte turquoise pour construire et faire tomber la nuit. Trouve les sept notes pour doubler tes dégâts au contact.</p>` +
       button('back', 'Compris', true),
   )
@@ -379,6 +448,7 @@ function connect(joinCode) {
     if (channel !== ws) return
     if (id) {
       playing = false
+      leavePhoto()
       id = 0
       show('#hud', false)
       show('#title', true)
@@ -471,6 +541,13 @@ async function fullscreen() {
 $('#content').onclick = (e) => {
   const cmd = e.target.closest('button')?.dataset.cmd
   if (!cmd) return
+  if (cmd === 'photo') enterPhoto()
+  if (cmd === 'graphics') graphics()
+  if (cmd === 'pause') pauseMenu()
+  if (cmd.startsWith('quality')) {
+    view.setQuality(Number(cmd.slice(-1)))
+    graphics()
+  }
   if (cmd === 'back') close()
   if (cmd === 'screen') fullscreen()
   if (cmd === 'audio') soundToggle()
@@ -590,6 +667,10 @@ function resetInput() {
 }
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !playing || e.metaKey || e.ctrlKey || e.altKey) return
+  if (photo) {
+    if (e.code === 'Escape' || e.code === 'KeyC') leavePhoto()
+    return
+  }
   if (e.code === 'Escape') {
     dialog ? close() : pauseMenu()
     return
@@ -605,6 +686,7 @@ window.addEventListener('keydown', (e) => {
     command('jump')
   }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') command('dodge')
+  if (e.code === 'KeyC') enterPhoto()
   if (e.code === 'KeyM') mapMenu()
   if (e.code === 'KeyJ') journalMenu()
   if (e.code === 'KeyP') command('ping')
@@ -616,7 +698,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     save()
     resetInput()
-    if (playing && !game.duo && !dialog) pauseMenu()
+    if (playing && !game.duo && !dialog && !photo) pauseMenu()
   }
 })
 function steer(e) {
@@ -664,7 +746,7 @@ $('#attack').onlostpointercapture = () => {
 $('#use').onclick = use
 $('#dodge').onclick = () => command('dodge')
 function input() {
-  if (dialog) return idle
+  if (dialog || photo) return idle
   const press = (...list) => Number(list.some((k) => keys.has(k)))
   const x = joy[0] + press('KeyD', 'ArrowRight') - press('KeyQ', 'KeyA', 'ArrowLeft')
   const z = joy[1] + press('KeyS', 'ArrowDown') - press('KeyZ', 'KeyW', 'ArrowUp')
@@ -783,6 +865,10 @@ function loop(now) {
   let dt = Math.min(0.1, (now - lastFrame) / 1000)
   lastFrame = now
   if (!playing || (dialog && !game.duo)) return
+  if (photo && !game.duo) {
+    draw(0)
+    return
+  }
   if (id === 0 && now - remoteAt > 360) remote = idle
   const move = input()
   if ((held || keys.has('KeyF')) && now >= nextAttack && !dialog) {
@@ -806,8 +892,8 @@ function loop(now) {
     sentAt = now
   }
   score(now)
-  view.render(game, id, yaw, pitch, dt)
-  hud(now)
+  draw(dt)
+  if (!photo) hud(now)
 }
 menu()
 requestAnimationFrame(loop)

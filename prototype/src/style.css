@@ -942,3 +942,49 @@ h1 {
     font-size: 15px;
   }
 }
+
+#photo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: fixed;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10281fe8;
+  border: 1px solid #ffdfa18c;
+  box-shadow: 0 6px 21px #0f140c54;
+  border-radius: 42px;
+  padding: 8px;
+  font-size: 14px;
+}
+#photo label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#photo input {
+  accent-color: var(--gold);
+  height: 31px;
+  width: clamp(72px, 21vw, 212px);
+}
+#photo button {
+  font-size: 15px;
+  height: 40px;
+  padding: 0 16px;
+}
+@media (max-width: 404px) {
+  #photo label {
+    font-size: 0;
+    gap: 0;
+  }
+  #photo button {
+    padding: 0 12px;
+  }
+}
+@media (min-width: 800px) {
+  #tutorial {
+    width: max-content;
+    max-width: 90vw;
+  }
+}

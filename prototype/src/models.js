@@ -113,90 +113,6 @@ export function attach(group, mesh, x = 0, y = 0, z = 0) {
   mesh.position.set(x, y, z)
   return mesh
 }
-export function fox(gray) {
-  const root = new T.Group(),
-    body = attach(root, new T.Group()),
-    b = new Model(),
-    h = new Model(),
-    tail = new Model()
-  const fur = gray ? 0x9ca5b0 : 0xe67225,
-    dark = gray ? 0x41404a : 0x713421,
-    cream = 0xffe6b6
-  const scarf = gray ? 0xf9aa2f : 0x227963
-  b.ball(0, 0.66, 0, 0.32, 0.4, 0.27, fur, 0, 14)
-  b.ball(0, 0.71, 0.12, 0.25, 0.32, 0.19, cream)
-  b.post(0, 0.52, -0.04, 0.4, 0.25, 0.39, scarf, 12)
-  b.ball(0, 0.91, 0, 0.41, 0.13, 0.36, scarf)
-  b.rod([-0.27, 0.93, -0.21], [0.3, 0.52, -0.3], 0.052, 0.052, 0x542a1b)
-  b.rod([-0.28, 0.93, 0.21], [0.31, 0.53, 0.26], 0.047, 0.047, 0x713720)
-  b.box(0.27, 0.53, -0.25, 0.35, 0.29, 0.2, 0x743c21, 0.14)
-  b.box(0.27, 0.6, -0.27, 0.36, 0.15, 0.23, 0xa65828, 0.14)
-  b.ball(0.26, 0.55, -0.39, 0.047, 0.05, 0.025, 0xffcb50)
-  attach(body, b.mesh())
-  h.ball(0, 0, 0, 0.47, 0.44, 0.402, fur, 0, 18)
-  for (const i of [-1, 1]) {
-    h.ball(i * 0.335, 0.35, -0.025, 0.195, 0.417, 0.112, dark, -i * 0.45, 12)
-    h.ball(i * 0.335, 0.345, 0.013, 0.18, 0.373, 0.122, fur, -i * 0.45, 12)
-    h.ball(i * 0.344, 0.37, 0.075, 0.138, 0.3, 0.085, 0xffb686, -i * 0.45, 10)
-    h.ball(i * 0.34, 0.34, 0.1, 0.115, 0.22, 0.07, cream, -i * 0.45, 8)
-    h.ball(i * 0.3, -0.13, 0.14, 0.196, 0.137, 0.2, cream, i * 0.4)
-    h.ball(i * 0.18, 0.015, 0.349, 0.08, 0.105, 0.055, 0x281a1c, i * 0.13, 12)
-    h.ball(i * 0.166, 0.052, 0.396, 0.023, 0.024, 0.016, 0xffffff)
-    h.ball(i * 0.19, 0.15, 0.35, 0.081, 0.023, 0.025, dark, -i * 0.2)
-    h.ball(i * 0.395, -0.075, -0.15, 0.095, 0.16, 0.12, fur, -i * 0.9)
-  }
-  h.ball(0, -0.116, 0.342, 0.245, 0.14, 0.19, cream, 0, 12)
-  h.ball(0, -0.054, 0.515, 0.084, 0.063, 0.06, 0x2a1818)
-  h.ball(0, -0.177, 0.49, 0.065, 0.016, 0.018, dark)
-  if (gray) {
-    h.ball(0, 0.32, 0, 0.43, 0.2, 0.4, 0x79502c)
-    h.ring(0, 0.29, 0, 0.422, 0.045, 0x9c6a37, 'y')
-    h.rod([0, 0.45, 0], [0.067, 0.645, 0], 0.06, 0.039, 0x754421)
-  }
-  const head = attach(body, h.mesh(), 0, 1.27, 0)
-  tail.rod([0, 0, 0], [0, 0.12, -0.55], 0.088, 0.202, fur)
-  tail.ball(0, 0.17, -0.55, 0.239, 0.23, 0.33, fur)
-  tail.rod([0, 0.195, -0.61], [0, 0.42, -0.97], 0.217, 0.028, cream, 12)
-  const brush = attach(body, tail.mesh(), 0, 0.47, -0.15)
-  const legs = [],
-    arms = []
-  for (const i of [-1, 1]) {
-    const limb = new Model()
-    limb.ball(0, -0.14, 0, 0.119, 0.237, 0.125, dark)
-    limb.ball(0, -0.335, 0.053, 0.125, 0.11, 0.182, 0x472920)
-    legs.push(attach(body, limb.mesh(), i * 0.15, 0.45))
-    const arm = new Model()
-    arm.ball(0, -0.168, 0, 0.105, 0.236, 0.123, fur, i * 0.225)
-    arm.ball(i * 0.05, -0.321, 0.025, 0.102, 0.136, 0.11, dark)
-    if (i === 1) {
-      arm.rod([0.04, -0.35, -0.14], [0.04, -0.25, 0.68], 0.053, 0.019, 0xf5c576)
-      arm.rod([0.04, -0.36, 0.1], [0.04, -0.331, 0.19], 0.111, 0.111, 0x874c26)
-    }
-    arms.push(attach(body, arm.mesh(), 0.335 * i, 0.84, 0))
-  }
-  root.userData.animate = (p, clock, held) => {
-    const walk = p.speed > 0.2 ? Math.sin(p.steps) : 0
-    body.position.y = p.y + Math.abs(walk) * 0.086 + Math.sin(clock * 3) * 0.008
-    body.rotation.x = p.dash > 0.63 ? 0.65 : held ? 0.23 : Math.abs(walk) * 0.08
-    body.rotation.y = p.hit > 0 ? Math.cos(p.hit * 12) * 0.75 : 0
-    head.rotation.y = 0.07 * Math.sin(clock * 2)
-    head.rotation.z = walk * 0.053
-    brush.rotation.y = 0.35 * Math.sin(clock * 4) + 0.2 * walk
-    brush.rotation.x = 0.1 * Math.cos(clock * 5) + 0.28
-    legs[0].rotation.x = walk * 0.75
-    legs[1].rotation.x = -walk * 0.75
-    arms[0].rotation.x = held ? -1 : -walk * 0.54
-    arms[1].rotation.x = held ? -1 : p.hit > 0 ? -p.hit * 5 : walk * 0.54
-    for (const [i, arm] of arms.entries()) {
-      arm.rotation.z = p.glide ? (i ? 1 : -1) * 3.02 : 0
-      if (p.glide) {
-        arm.rotation.x = 0
-        legs[i].rotation.x = 0.64 + 0.17 * Math.sin(clock * 3 + i * 2)
-      }
-    }
-  }
-  return root
-}
 export function critter(spider) {
   const b = new Model()
   if (spider) {
@@ -229,35 +145,81 @@ export function button() {
     for (const z of [-0.175, 0.175]) b.post(x, 0.221, z, 0.082, 0.082, 0.008, 0x521a1b)
   return b.mesh()
 }
-export function resource(type) {
+export function resource(type, far = false) {
   const m = new Model()
   if (type === 'wood') {
     for (let i = -1; i <= 1; i++) {
-      const y = i ? 0.129 : 0.312,
-        a = [-0.61, y, i * 0.179],
-        b = [0.62, y, i * 0.179 + 0.04]
-      m.rod(a, b, 0.129, 0.124, i ? 0x935027 : 0xbd713b)
-      m.rod(b, [0.635, y, i * 0.179 + 0.04], 0.103, 0.103, 0xffd69a)
+      const y = i ? 0.131 : 0.321,
+        z = i * 0.139,
+        x = 0.63 + 0.07 * i
+      m.rod([-x, y, z], [x, y, z + 0.035], 0.132, 0.12, i ? 0x753820 : 0xa35626, 12)
+      for (const side of [-1, 1]) {
+        const end = z + (side > 0 ? 0.035 : 0)
+        m.rod([side * x, y, end], [side * (x + 0.009), y, end], 0.099, 0.097, 0xe7aa6e)
+        if (!far) m.ring(side * (x + 0.011), y, end, 0.06, 0.007, 0x98502a, 'x', 9)
+      }
+      for (let j = 0; j < (far ? 0 : 7); j++) {
+        const a = (j * TAU) / 7
+        m.rod(
+          [-x + 0.06, y + 0.127 * Math.sin(a), z + 0.127 * Math.cos(a)],
+          [x - 0.025, y + 0.116 * Math.sin(a), z + 0.035 + 0.116 * Math.cos(a)],
+          0.011,
+          0.013,
+          j % 2 ? 0x612b1a : 0xbc7741,
+          4,
+        )
+      }
     }
-    for (const x of [-0.28, 0.25]) m.ring(x, 0.203, 0, 0.274, 0.035, 0xfcd082, 'x', 9)
+    for (const x of [-0.25, 0.25])
+      for (const offset of [-0.022, 0.021])
+        m.ring(x + offset, 0.19, 0.015, 0.266, 0.024, offset > 0 ? 0xc1945f : 0xe9bd82, 'x', 15)
+    m.rod([-0.06, 0.34, 0], [0.023, 0.566, -0.07], 0.063, 0.031, 0x873a1d, 6)
   } else if (type === 'fiber') {
-    for (let i = -3; i < 4; i++)
-      m.rod(
-        [0, 0.01, 0],
-        [i * 0.145, 0.84 - 0.07 * Math.abs(i), 0.105 * Math.sin(i)],
-        0.045,
-        0.085,
-        i % 2 ? 0xa9d745 : 0x619537,
-        5,
-      )
-    m.ring(0, 0.23, 0, 0.157, 0.041, 0xffb351, 'y')
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.39,
+        h = 0.94 - 0.034 * i
+      const x = Math.sin(a),
+        z = Math.cos(a),
+        r = 0.067 + i * 0.046
+      let l = [-0.028, 0, 0],
+        b = [0.028, 0, 0]
+      const c = i % 2 ? 0x29612d : 0x427e31
+      for (let j = 1; j <= 6; j++) {
+        const t = j / 6,
+          u = t * t * r,
+          w = 0.104 * Math.sin(Math.PI * t)
+        const y = h * t + 0.21 * Math.sin(t * t * Math.PI)
+        const L = [x * u - z * w, y, z * u + x * w],
+          R = [x * u + z * w, y, z * u - x * w]
+        m.tri(l, b, R, c, j > 3 ? 0xb7e948 : 0x94cb4b)
+        m.tri(l, R, L, c, 0x8dc741)
+        l = L
+        b = R
+      }
+    }
+    for (let i = 0; i < 2; i++) m.ring(0, 0.229 + 0.045 * i, 0, 0.118, 0.026, 0xffba57, 'y', 12)
   } else {
     for (let i = 0; i < 3; i++) {
-      const x = 0.27 * (i - 1),
-        y = i === 1 ? 0.44 : 0.235
-      m.ball(x, y, 0, 0.213, 0.258, 0.207, 0xeb9c37)
-      m.ball(x, y + 0.135, 0, 0.234, 0.129, 0.232, 0x784220)
-      m.post(x, y + 0.2, 0, 0.035, 0.025, 0.149, 0x623620)
+      const x = (i - 1) * 0.321,
+        z = i === 1 ? -0.169 : 0.112,
+        y = i === 1 ? 0.342 : 0.26
+      m.ball(x, y, z, 0.191, 0.265, 0.19, 0xc67327, (i - 1) * 0.19, far ? 8 : 16)
+      m.ball(x, y + 0.158, z, 0.205, 0.117, 0.208, 0x653419, 0, far ? 7 : 12)
+      if (!far)
+        for (let j = 0; j < 2; j++)
+          m.ring(x, y + 0.113 + 0.036 * j, z, 0.194, 0.013, j ? 0x71391c : 0x9f542a, 'y', 12)
+      for (let j = 0; j < (far ? 0 : 16); j++) {
+        const a = j * 2.39
+        m.rod(
+          [x + Math.cos(a) * 0.194, y + 0.17, z + Math.sin(a) * 0.194],
+          [x + 0.12 * Math.cos(a + 0.13), y + 0.243, z + 0.12 * Math.sin(a + 0.13)],
+          0.024,
+          0.018,
+          j % 2 ? 0x88502b : 0x66371c,
+          4,
+        )
+      }
+      m.rod([x, y + 0.19, z], [x - 0.057, y + 0.362, z - 0.036], 0.037, 0.028, 0x50321c, 7)
     }
   }
   return m.mesh()

@@ -24,7 +24,7 @@
     <button id="play" class="gold" data-icon="play">Jouer</button>
     <button id="join" data-icon="duo">Rejoindre</button>
   </div>
-  <div id="version">v0.2</div>
+  <div id="version">v0.3</div>
 </main>
 <section id="hud" hidden>
   <div id="vitals">
@@ -51,8 +51,13 @@
     <button class="round" id="attack" data-icon="sword" aria-label="Attaque"></button>
     <button class="round gold" id="use"><span id="action"></span><b id="verb"></b></button>
   </div>
-  <div id="tutorial">ZQSD / WASD &nbsp;·&nbsp; Glisser pour regarder &nbsp;·&nbsp; E pour agir &nbsp;·&nbsp; F pour frapper &nbsp;·&nbsp; J pour le carnet</div>
+  <div id="tutorial">ZQSD / WASD &nbsp;·&nbsp; Glisser pour regarder &nbsp;·&nbsp; E Agir &nbsp;·&nbsp; F Frapper &nbsp;·&nbsp; J Carnet</div>
   <div id="hurt"></div>
+</section>
+<section id="photo" aria-label="Mode photo" hidden>
+  <button id="leave-photo" title="Retour au jeu">Retour</button>
+  <label>Zoom <input id="zoom" type="range" min="0" max="100" step="1" value="69" aria-label="Zoom"></label>
+  <button class="gold" id="snap" title="Enregistrer une image sans interface">Photo</button>
 </section>
 <div id="shade" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
  <button class="round" id="close" aria-label="Fermer" data-icon="close"></button>
