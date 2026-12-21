@@ -69,7 +69,10 @@ relay.on('connection', (socket, req) => {
     }
     if (isHost && m.type === 'state') send(room.guest, m)
     if (!isHost && m.type === 'input' && Number.isFinite(m.data?.dx) && Number.isFinite(m.data?.dz)) {
-      send(room.host, { type: 'input', data: { dx: m.data.dx, dz: m.data.dz } })
+      send(room.host, {
+        type: 'input',
+        data: { dx: m.data.dx, dz: m.data.dz, run: m.data.run === true },
+      })
     }
     if (!isHost && m.type === 'action' && typeof m.what === 'string' && m.what.length < 20) {
       send(room.host, { type: 'action', what: m.what })

@@ -1,10 +1,12 @@
-import { openChannel } from './duo.js'
+import { interpolateDuo, openChannel } from './duo.js'
 import { journal, bellText, lanternText, basinText, tip, atlas } from './journal.js'
 import { makeView } from './view.js'
 import { icon } from './icons.js'
 import { createGame, tick, idle, act, joinPartner, unplug, notify, restoreGame } from './game.js'
 import {
   sites,
+  outposts,
+  regions,
   dock,
   cork,
   crossing,
@@ -40,7 +42,7 @@ const button = (id, text, gold = false) =>
 const android = location.href === 'file:///android_asset/Terrier.html' && !!window.TerrierAndroid
 if (android) {
   show('#full', false)
-  label('#version', 'v0.5 · Android')
+  label('#version', 'v0.6 · Android')
   $('#join').innerHTML = icon('duo') + 'Duo Wi-Fi'
 }
 const online = android || /^https?:$/.test(location.protocol)
@@ -114,6 +116,8 @@ function score(now) {
   const notes = [294, ...game.notes.map((n) => sites[n].tone), 440]
   const pitch = notes[beat % notes.length]
   const tune = night ? [147, 165, 196, 156] : [147, 196, 220, 165]
+  const bell = dist(game.players[id], outposts[3])
+  if (bell < 18) playTone([1174, 880, 1318, 1568, 988, 1174, 1760][beat % 7], 2.65, (18 - bell) * 0.0017)
   if (beat % 4 === 0) playTone(tune[(beat / 4) % 4], night ? 0.6 : 2.8, 0.038)
   if (night || beat % 4 !== 3) {
     playTone(pitch, night ? 0.31 : 1.55, night ? 0.036 : 0.026)
@@ -182,6 +186,7 @@ async function start(fresh = false, joinCode = '') {
     return
   }
   show('#loading', false)
+  previousFrame = null
   yaw = 0
   pitch = 0.18
   lastSignal = 0
@@ -258,9 +263,16 @@ function leavePhoto() {
   show('#hud', playing)
   show('#photo', false)
 }
+let previousFrame = null,
+  receivedAt = 0,
+  interval = 50
 function draw(dt) {
   const zoom = photo ? 8.5 - Number($('#zoom').value) * 0.062 : 0
-  view.render(game, id, yaw, pitch, dt, zoom)
+  const frame =
+    id && previousFrame && !photo
+      ? interpolateDuo(previousFrame, game, (performance.now() - receivedAt) / interval)
+      : game
+  view.render(frame, id, yaw, pitch, dt, zoom)
 }
 $('#leave-photo').onclick = leavePhoto
 $('#snap').onclick = () => {
@@ -316,7 +328,7 @@ function controls() {
   panel(
     'help',
     'Commandes',
-    `<p>Déplace-toi avec le joystick ou les touches ZQSD, WASD ou les flèches. Fais glisser le décor pour tourner la caméra.</p>
+    `<p>Déplace-toi avec le joystick ou les touches ZQSD, WASD ou les flèches. Pousse le joystick jusqu’au bord ou maintiens R en avançant pour sprinter. Fais glisser le décor pour tourner la caméra.</p>
  <p><b>E</b> pour utiliser le bouton doré, <b>Espace</b> pour sauter, <b>F</b> pour frapper ou tirer une graine à distance et <b>Maj</b> pour esquiver.</p>
  <p><b>C</b> active le mode photo. Glisse pour tourner autour de ton renard et touche Photo pour enregistrer l’image.</p>
  <p><b>J</b> ouvre le carnet de quête et <b>M</b> la carte. Touche l’objectif pour réorienter la vue. Approche de la porte turquoise pour construire et faire tomber la nuit. Trouve les sept notes pour doubler tes dégâts au contact.</p>` +
@@ -386,20 +398,23 @@ function baseMenu() {
 function journalMenu() {
   panel(
     'journal',
-    game.built.garden
-      ? 'Le miroir de la mare'
-      : game.built.heart
-        ? 'Les fils du potager'
-        : 'Le chant du dé',
+    game.boat.cleared
+      ? 'Les quatre feux'
+      : game.built.garden
+        ? 'Le miroir de la mare'
+        : game.built.heart
+          ? 'Les fils du potager'
+          : 'Le chant du dé',
     journal(game, id, button),
     true,
   )
 }
+let mapZoom = false
 function mapMenu() {
   panel(
     'map',
     'Le jardin',
-    atlas(game, id) +
+    atlas(game, id, mapZoom) +
       button('dock', 'Radeau') +
       button('home', 'Vers la souche') +
       button('guide', 'Objectif', true) +
@@ -407,20 +422,24 @@ function mapMenu() {
     true,
   )
   $('#atlas').onclick = (e) => {
-    const el = e.target.closest('[data-site],[data-valve],[data-flower],[data-packet],[data-dock]')
+    const el = e.target.closest(
+      '[data-site],[data-valve],[data-flower],[data-packet],[data-dock],[data-outpost]',
+    )
     if (!el) return
     guide =
-      el.dataset.dock != null
-        ? dock
-        : el.dataset.packet != null
-          ? packet
-          : el.dataset.flower != null
-            ? springs[+el.dataset.flower]
-            : el.dataset.valve != null
-              ? valves[+el.dataset.valve]
-              : el.dataset.site === 'home'
-                ? door
-                : sites[+el.dataset.site]
+      el.dataset.outpost != null
+        ? outposts[+el.dataset.outpost]
+        : el.dataset.dock != null
+          ? dock
+          : el.dataset.packet != null
+            ? packet
+            : el.dataset.flower != null
+              ? springs[+el.dataset.flower]
+              : el.dataset.valve != null
+                ? valves[+el.dataset.valve]
+                : el.dataset.site === 'home'
+                  ? door
+                  : sites[+el.dataset.site]
     close()
     focusOn(guide)
   }
@@ -553,8 +572,12 @@ function connect(joinCode) {
         notify(game, 'Brume est partie')
         if (dialog === 'party') partyMenu()
       }
-      if (m.type === 'state' && joinCode && m.game?.version === 4) {
+      if (m.type === 'state' && joinCode && m.game?.version === 5) {
         if (guide && guide === game?.boat) guide = m.game.boat
+        const now = performance.now()
+        previousFrame = connecting || now - receivedAt > 170 ? null : game
+        interval = clamp(now - receivedAt, 45, 82)
+        receivedAt = now
         game = m.game
         if (connecting) {
           id = 1
@@ -617,6 +640,7 @@ function use() {
       guide = null
       tracking = true
     }
+    if (choice[0] === 'light' || choice[0] === 'returnHome') guide = null
     command('use')
     if (['handle', 'boat', 'mirror', 'land'].includes(choice[0])) {
       guide = null
@@ -682,6 +706,15 @@ $('#content').onclick = (e) => {
   }
   if (cmd === 'help') controls()
   if (cmd === 'journal') journalMenu()
+  if (cmd === 'zoommap') {
+    mapZoom = !mapZoom
+    mapMenu()
+  }
+  if (/^fire[0-3]$/.test(cmd)) {
+    guide = outposts[+cmd.slice(-1)]
+    close()
+    focusOn(guide)
+  }
   if (cmd === 'atlas') mapMenu()
   if (cmd === 'track') {
     guide = null
@@ -779,11 +812,12 @@ $('#goal').onclick = () => focusOn(destination()[1])
 function focusOn(obj) {
   const p = game.players[id]
   yaw = Math.atan2(p.x - obj.x, p.z - obj.z)
-  pitch = 0.32
+  pitch = outposts.includes(obj) ? 0.025 : 0.32
 }
 
 const keys = new Set()
-let joy = [0, 0],
+let fast = false,
+  joy = [0, 0],
   drag,
   stick,
   lastFrame = performance.now(),
@@ -792,6 +826,7 @@ let joy = [0, 0],
 function resetInput() {
   keys.clear()
   joy = [0, 0]
+  fast = false
   stick = null
   drag = null
   held = false
@@ -850,6 +885,7 @@ function steer(e) {
   const x = (e.clientX - box.x - box.width / 2) / r,
     y = (e.clientY - box.y - box.height / 2) / r
   const d = Math.max(1, Math.hypot(x, y))
+  fast = d > 1.21
   joy = [x / d, y / d]
   $('#joystick div').style.transform = 'translate(' + joy[0] * r + 'px,' + joy[1] * r + 'px)'
 }
@@ -876,6 +912,7 @@ window.onpointerup = window.onpointercancel = (e) => {
   if (stick === e.pointerId) {
     stick = null
     joy = [0, 0]
+    fast = false
     $('#joystick div').style.transform = ''
   }
 }
@@ -895,6 +932,7 @@ function input() {
   const z = joy[1] + press('KeyS', 'ArrowDown') - press('KeyZ', 'KeyW', 'ArrowUp')
   const mag = Math.max(1, Math.hypot(x, z))
   return {
+    run: fast || keys.has('KeyR'),
     dx: (x * Math.cos(yaw) + z * Math.sin(yaw)) / mag,
     dz: (z * Math.cos(yaw) - x * Math.sin(yaw)) / mag,
   }
@@ -955,7 +993,7 @@ function hud(now) {
       }
     }
   }
-  $('#journal').classList.toggle('spark', !game.boat.cleared)
+  $('#journal').classList.toggle('spark', !game.boat.cleared || !game.lights.every(Boolean))
   const phase = night ? 1 : 0
   if (lastPhase !== phase) {
     $('#phase').innerHTML = icon(night ? 'moon' : 'sun')
@@ -968,7 +1006,7 @@ function hud(now) {
       ? 'Pilote · ' + (game.boat.paddling ? 'Duo' : 'Radeau')
       : seat === 1
         ? 'Rame au joystick'
-        : nearest(p, sites).name,
+        : nearest(p, regions).name,
   )
   const mins = Math.floor(game.time / 60),
     secs = Math.floor(game.time % 60)
@@ -992,6 +1030,7 @@ function hud(now) {
       secs,
   )
   $('#life').style.width = p.hp + '%'
+  $('#joystick').classList.toggle('running', p.hustle > 0.42 && p.speed > 6.1)
   label('#hp', p.hp + ' PV  ·  Souche ' + game.hp)
   for (const k of ['wood', 'fiber', 'grain']) label('#' + k, game.bag[k])
   const [text, dest] = destination(),
@@ -1003,7 +1042,7 @@ function hud(now) {
     game.boss && game.boss.state !== 'web'
       ? null
       : view.project(dest, dest === clip ? 7.5 : dest.id === undefined ? 2.16 : 1.75)
-  show('#target', !!pos && pos[1] > 114 && d > 2.65 && d < 38)
+  show('#target', !outposts.includes(dest) && !!pos && pos[1] > 114 && d > 2.65 && d < 38)
   if (pos) {
     $('#target').style.left = pos[0] + 'px'
     $('#target').style.top = pos[1] + 'px'

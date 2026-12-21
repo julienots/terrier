@@ -21,7 +21,7 @@ final class GardenLink implements Closeable {
     }
 
     private static final int PORT = 41729;
-    private static final String VERSION = "Terrier/5 ";
+    private static final String VERSION = "Terrier/6 ";
     private final Events events;
     private final InetAddress local;
     private volatile boolean closed;
@@ -119,8 +119,10 @@ final class GardenLink implements Closeable {
     private void exchange(Socket socket, DataInputStream in, DataOutputStream out, boolean host)
             throws IOException {
         socket.setTcpNoDelay(true);
-        // A cold WebGL shader compilation can stall the first frame on a slow phone.
-        socket.setSoTimeout(30000);
+        // The guest sends an idle input immediately, before its first WebGL frame.
+        // Allow for cold shader compilation, then restore the normal inactivity timeout.
+        int startupPackets = 3;
+        socket.setSoTimeout(90000);
         ArrayBlockingQueue<String> queue = new ArrayBlockingQueue<>(8);
         outbound = queue;
         Thread writer = new Thread(() -> {
@@ -149,6 +151,7 @@ final class GardenLink implements Closeable {
                 if (++received > 100) return;
                 byte[] data = new byte[length];
                 in.readFully(data);
+                if (startupPackets > 0 && --startupPackets == 0) socket.setSoTimeout(30000);
                 events.emit("message", new String(data, StandardCharsets.UTF_8));
             }
         } finally {

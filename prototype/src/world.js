@@ -10,6 +10,15 @@ export const sites = [
   ['Mur de lierre', -35, -28, 392, '#bcd978'],
   ['Grand chêne', 8, -46, 494, '#f1d778'],
 ].map(([name, x, z, tone, color], id) => ({ name, x, z, tone, id, color }))
+export const worldRadius = 90
+// These outposts belong to a separate exploration challenge. The seven notes keep their IDs.
+export const outposts = [
+  ['Moulin des samares', 'Moulin', 0, -76, 0xe68b3f],
+  ['Serre aux papillons', 'Serre', 76, 0, 0x68c5aa],
+  ['Orangeraie', 'Verger', 0, 76, 0xfa9945],
+  ['Carillon des mousses', 'Carillon', -76, 0, 0x81bdee],
+].map(([name, label, x, z, color], id) => ({ name, label, x, z, color, id, angle: Math.atan2(-x, -z) }))
+export const regions = [...sites, ...outposts]
 export const valves = [
   { id: 0, name: 'Vanne de la pelle', x: 8, z: -9 },
   { id: 1, name: 'Vanne de la berge', x: 16, z: 12 },
@@ -23,6 +32,14 @@ export const springs = [
   { x: 9, z: 33 },
   { x: -38, z: 5 },
   { x: 6, z: -33 },
+  { x: -4, z: -62 },
+  { x: 62, z: -4 },
+  { x: 4, z: 62 },
+  { x: -62, z: 4 },
+  { x: 50, z: -51 },
+  { x: 50, z: 51 },
+  { x: -50, z: 51 },
+  { x: -50, z: -51 },
 ].map((pt) => ({ ...pt, name: 'Fleur de samare' }))
 export const dock = { x: 17.65, z: 17, name: 'Ponton de la mare' }
 export const mooring = { x: 19.55, z: 17 }
@@ -49,7 +66,16 @@ export function height(x, z) {
     1.65 * Math.sin(x * 0.15) * Math.cos(0.12 * z) +
     0.8 * Math.sin(0.28 * z + x * 0.07) +
     0.25 * Math.cos(x * 0.42 + z * 0.22)
-  const h = hill * clamp((d - 10) / 14, 0, 1) + Math.max(d - 51, 0) ** 1.35 * 0.14
+  const outer = clamp((d - 51) / 19, 0, 1)
+  const ridges =
+    outer * (1.9 + 1.6 * Math.cos(0.113 * x + 0.058 * z) + 1.4 * Math.sin(z * 0.124 - x * 0.077))
+  const h = hill * clamp((d - 10) / 14, 0, 1) + ridges + Math.max(d - worldRadius + 2, 0) ** 1.55 * 0.16
+  // Level the clearings around the foundations and blend into the existing paths.
+  if (d > 60) {
+    const gap = Math.hypot(Math.max(Math.abs(x), Math.abs(z)) - 78.5, Math.min(Math.abs(x), Math.abs(z)))
+    const f = clamp((16.5 - gap) / 9, 0, 1)
+    return h + (1.15 - h) * f * f * (3 - 2 * f)
+  }
   const wet = clamp((lake(x, z) - 6.5) / 4, 0, 1)
   return h * wet - 0.75 * (1 - wet)
 }
@@ -133,6 +159,53 @@ for (const [x, z] of [
   [-12, 44],
 ])
   loot.push({ x, z, type: 'humus' })
+// The old ring of trees is now a passable wood. Open four routes and generate
+// the outer forest independently so legacy saves still point at the same loot.
+for (const tree of [...trees]) {
+  if (
+    Math.hypot(tree.x, tree.z) > 52 &&
+    (Math.min(Math.abs(tree.x), Math.abs(tree.z)) < tree.r + 4.4 ||
+      springs.some((v) => dist(tree, v) < tree.r + 2.6))
+  ) {
+    trees.splice(trees.indexOf(tree), 1)
+    solids.splice(solids.indexOf(tree), 1)
+  }
+}
+solids.push({ x: sites[6].x, z: sites[6].z - 9, r: 4.7 })
+const outerPick = rng(1827)
+for (let i = 0; i < 130; i++) {
+  const a = i * 2.39996,
+    d = i < 74 ? 94 + outerPick() * 6 : 65 + outerPick() * 23
+  const tree = { x: d * Math.sin(a), z: d * Math.cos(a), r: 1.04 + outerPick() * 1.97 }
+  if (
+    d < 93 &&
+    (Math.min(Math.abs(tree.x), Math.abs(tree.z)) < tree.r + 4.5 ||
+      outposts.some((v) => dist(v, tree) < 12) ||
+      springs.some((v) => dist(v, tree) < tree.r + 2.4))
+  )
+    continue
+  if (trees.some((v) => dist(tree, v) < tree.r + v.r + 1)) continue
+  trees.push(tree)
+  solids.push(tree)
+}
+for (const point of outposts)
+  solids.push({ x: (point.x * 81) / 76, z: (point.z * 81) / 76, r: [2.55, 3.35, 1.05, 2.95][point.id] })
+for (let i = 0; i < 115; i++) {
+  const a = i * 2.4,
+    d = 56 + outerPick() * 30
+  const item = {
+    x: d * Math.cos(a),
+    z: d * Math.sin(a),
+    type: ['wood', 'fiber', 'grain', 'grain', 'fiber', 'wood', 'humus'][i % 7],
+  }
+  if (
+    solids.some((v) => dist(item, v) < v.r + 1.4) ||
+    outposts.some((v) => dist(item, v) < 4) ||
+    springs.some((v) => dist(item, v) < 2.5)
+  )
+    continue
+  loot.push(item)
+}
 export const available = (g, item) => !g.taken[item.id] && (item.type !== 'humus' || g.plot.cleared)
 loot.forEach((v, id) => (v.id = id))
 export function move(p, dx, dz) {
@@ -146,9 +219,9 @@ export function move(p, dx, dz) {
     }
   }
   const d = Math.hypot(p.x, p.z)
-  if (d > 54) {
-    p.x *= 54 / d
-    p.z *= 54 / d
+  if (d > worldRadius) {
+    p.x *= worldRadius / d
+    p.z *= worldRadius / d
   }
 }
 export const stock = {
@@ -250,6 +323,11 @@ export function quest(g, p) {
     return ['Crée ton potager', door]
   }
   if (!g.boat.cleared) return crossing(g, p)
+  if (!g.lights.every(Boolean))
+    return [
+      'Feux · ' + g.lights.filter(Boolean).length + '/4',
+      nearest(p, outposts, (s) => !g.lights[s.id]),
+    ]
   const site = nearest(p, sites, (s) => !g.notes.includes(s.id))
   return site ? ['Retrouve les sept notes', site] : ['Le jardin chante à nouveau', door]
 }
@@ -298,6 +376,11 @@ export function interaction(g, id) {
   if (p.y > 0 && g.built.heart) return ['jump', p.glide ? 'Replier' : 'Planer']
   if (b.held.includes(id)) return ['drop', isNear(p, door, 3) ? 'Livrer' : 'Poser']
 
+  if (!p.y && !g.boss) {
+    const beacon = nearest(p, outposts)
+    if (isNear(p, beacon, 2.7))
+      return g.lights[beacon.id] ? ['returnHome', 'Rentrer', beacon.id] : ['light', 'Allumer', beacon.id]
+  }
   const boat = g.boat
   if (boat.crew.includes(id)) {
     if (!boat.mirror && isNear(boat, cork, 2.2)) return ['mirror', 'Prendre']

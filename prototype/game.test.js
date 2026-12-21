@@ -1,8 +1,10 @@
-import { openChannel, validState } from './src/duo.js'
+import { interpolateDuo, openChannel, validState } from './src/duo.js'
 import { leafBoat } from './src/mare.js'
 import { weaver } from './src/potager.js'
 import { Group } from 'three'
-import { Model, resource } from './src/models.js'
+import { outerGarden } from './src/landscape.js'
+import { wildlife } from './src/life.js'
+import { Model, resource, critter, poseCritter } from './src/models.js'
 import { mushroom, daisy, underbrush } from './src/botany.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -22,6 +24,10 @@ import {
   move,
   valves,
   springs,
+  outposts,
+  regions,
+  worldRadius,
+  solids,
   packet,
   clip,
   nest,
@@ -100,8 +106,8 @@ test('trois notes sont protégées et les quatre autres restent en libre accès'
   }
   assert.deepEqual(g.notes, [3, 4, 5, 6])
   const p = { x: 0, z: 0 }
-  move(p, 60, 0)
-  assert.equal(Math.hypot(p.x, p.z), 54)
+  move(p, 105, 0)
+  assert.equal(Math.hypot(p.x, p.z), 90)
   Object.assign(p, { x: home.x, z: home.z + 3.45 })
   move(p, 0, -0.2)
   assert.ok(dist(p, home) >= 3.4)
@@ -167,7 +173,7 @@ test('les anciennes sauvegardes gardent leur note, leur sac et leurs travaux', (
   assert.equal(h.bag.wood, 16)
   assert.ok(h.built.bench)
   assert.deepEqual(h.valves, [false, false])
-  assert.equal(h.version, 4)
+  assert.equal(h.version, 5)
 })
 test('les vannes sont communes, seul l’hôte à portée de la cloche décide de la nuit', () => {
   const g = createGame()
@@ -519,7 +525,7 @@ test('la mèche exige le vol et le fanal exige la présence de l’hôte', () =>
   act(g, 0, 'weave')
   assert.equal(g.boss, null)
   assert.ok(canBuild(g, 'garden'))
-  assert.ok(!available(g, loot.at(-1)))
+  assert.ok(loot.filter((v) => v.type === 'humus').every((v) => !available(g, v)))
   visit(g, door)
   g.plot.ribbon = g.plot.clip = true
   visit(g, sites[1], 1)
@@ -612,7 +618,7 @@ test('un jardin 0.4 reprend sans perdre les cultures, le stock ou la place de Su
   assert.deepEqual(h.players, g.players)
   assert.equal(quest(h, h.players[0])[1], dock)
   assert.deepEqual(h.boat.crew, [])
-  assert.equal(h.version, 4)
+  assert.equal(h.version, 5)
 })
 test('un passager propulse le radeau, le pilote peut partir et revenir sans perdre le miroir', () => {
   const g = createGame(),
@@ -758,6 +764,14 @@ test('le canal Android sépare les rôles et ignore les événements périmés e
       (m) => messages.push(m),
       (e) => errors.push(e),
     )
+    for (const run of [true, 'true', false]) {
+      window.terrierDuo(
+        token,
+        'message',
+        JSON.stringify({ type: 'input', data: { dx: 0, dz: -1, run } }),
+      )
+      assert.deepEqual(messages.pop(), { type: 'input', data: { dx: 0, dz: -1, run: run === true } })
+    }
     const stale = token
     window.terrierDuo(token, 'message', JSON.stringify({ type: 'connected' }))
     window.terrierDuo(token, 'message', JSON.stringify({ type: 'state', game: {} }))
@@ -787,4 +801,209 @@ test('le canal Android sépare les rôles et ignore les événements périmés e
   } finally {
     delete globalThis.window
   }
+})
+
+test('quatre sentiers franchissent la vieille lisière et mènent à un feu dès le départ', () => {
+  assert.equal(regions.length, 11)
+  assert.equal(worldRadius, 90)
+  assert.equal(springs.length, 16)
+  for (const s of springs.slice(8)) {
+    assert.ok(Math.hypot(s.x, s.z) > 54)
+    assert.ok(solids.every((o) => dist(o, s) > o.r + 1))
+  }
+  for (const v of outposts) {
+    const g = createGame(),
+      p = g.players[0]
+    const dx = Math.sign(v.x),
+      dz = Math.sign(v.z)
+    Object.assign(p, { x: 52 * dx, z: 52 * dz })
+    run(g, 2.7, { dx, dz, run: true })
+    assert.ok(dist(p, v) < 1, v.name)
+    assert.equal(interaction(g, 0)[0], 'light')
+    act(g, 0, 'use')
+    assert.ok(g.lights[v.id])
+    assert.equal(interaction(g, 0)[0], 'returnHome')
+    assert.ok(p.reach > 0)
+    act(g, 0, 'use')
+    assert.ok(dist(p, door) < 2)
+  }
+  const p = { x: 0, z: 0 }
+  move(p, 120, 120)
+  assert.ok(Math.abs(Math.hypot(p.x, p.z) - worldRadius) < 1e-6)
+})
+test('les feux partagent les gains une seule fois et le retour ne déplace que le renard qui le demande', () => {
+  const g = createGame()
+  joinPartner(g)
+  const [a, b] = g.players
+  visit(g, outposts[0])
+  visit(g, outposts[0], 1)
+  assert.ok(dist(b, door) < 2)
+  assert.equal(dist(a, outposts[0]), 0)
+  assert.deepEqual(g.bag, { wood: 3, grain: 6, fiber: 0 })
+  for (const v of outposts.slice(1)) visit(g, v, v.id % 2)
+  assert.deepEqual(g.lights, [true, true, true, true])
+  assert.deepEqual(g.bag, { wood: 12, grain: 24, fiber: 0 })
+  assert.ok(validState(g))
+  const h = restoreGame(structuredClone(g))
+  assert.deepEqual(h.lights, g.lights)
+  g.lights[1] = 'oui'
+  assert.equal(validState(g), false)
+})
+test('la version 0.5 conserve ses notes, sa position et ses ressources quand les feux apparaissent', () => {
+  const old = basinReady()
+  old.version = 4
+  old.plot.ribbon = old.plot.clip = old.boat.cleared = true
+  old.notes = [0, 1, 2, 3]
+  old.taken[14] = 42
+  delete old.lights
+  for (const p of old.players) {
+    delete p.hustle
+    delete p.reach
+  }
+  const g = restoreGame(old),
+    p = g.players[0]
+  assert.equal(g.version, 5)
+  assert.equal(g.taken[14], 42)
+  assert.equal(dist(p, sites[2]), 0)
+  assert.deepEqual(g.notes, [0, 1, 2, 3])
+  assert.deepEqual(g.lights, [false, false, false, false])
+  assert.equal(p.hustle + p.reach, 0)
+  assert.ok(outposts.includes(quest(g, p)[1]))
+  for (const v of outposts) visit(g, v)
+  assert.ok(sites.includes(quest(g, p)[1]))
+})
+test('le sprint accélère progressivement les deux renards à terre et respecte les limites en charge et dans l’eau', () => {
+  const g = createGame()
+  joinPartner(g)
+  const input = { dx: 0, dz: 1, run: true }
+  tick(g, [input, input], 1 / 30)
+  assert.ok(g.players.every((p) => p.speed > 5.7 && p.speed < 9.3))
+  for (let i = 0; i < 20; i++) tick(g, [input, input], 1 / 30)
+  assert.ok(g.players.every((p) => Math.abs(p.speed - 9.3) < 1e-6))
+  g.button.held = [0]
+  Object.assign(g.players[1], mooring)
+  tick(g, [input, input], 1 / 30)
+  assert.ok(Math.abs(g.players[0].speed - 2.1) < 1e-6)
+  assert.ok(Math.abs(g.players[1].speed - 2.4) < 1e-6)
+  run(g, 0.5)
+  assert.equal(g.players[0].hustle, 0)
+})
+test('le vent des quatre feux accélère la samare et la pince reste accessible', () => {
+  const g = secondChapter(),
+    p = g.players[0]
+  g.lights.fill(true)
+  g.plot.ribbon = true
+  Object.assign(p, launchFlower)
+  act(g, 0, 'jump')
+  run(g, 0.2)
+  assert.ok(Math.abs(p.speed - 11) < 1e-6)
+  run(g, 1.9)
+  assert.ok(g.plot.clip)
+})
+test('les articulations des intrus, des insectes et des nouveaux lieux suivent le temps', () => {
+  const scene = new Group(),
+    glow = (group) => {
+      const sprite = new Group()
+      group.add(sprite)
+      return sprite
+    }
+  const g = createGame(),
+    p = g.players[0]
+  const landscape = outerGarden(scene, glow),
+    life = wildlife(scene, glow)
+  for (const spider of [true, false]) {
+    const body = critter(spider).clone()
+    scene.add(body)
+    assert.equal(body.children.length, spider ? 8 : 2)
+    poseCritter(body, spider, 0, 0)
+    const start = body.children[0].quaternion.clone()
+    poseCritter(body, spider, 0.4, 1)
+    assert.ok(!body.children[0].quaternion.equals(start))
+  }
+  for (const v of outposts) {
+    visit(g, v)
+    landscape(g, p, 0)
+    life(g, p, 0, 0)
+    const site = scene.children[2 * v.id]
+    assert.ok(site.visible)
+    const before = site.children.map((n) => n.quaternion.clone())
+    landscape(g, p, 0.42)
+    life(g, p, 0.42, 1)
+    if (v.id !== 1) assert.ok(site.children.some((n, i) => !n.quaternion.equals(before[i])))
+    scene.updateMatrixWorld(true)
+    scene.traverse((n) => assert.ok(n.matrixWorld.elements.every(Number.isFinite)))
+  }
+})
+
+test('le rendu invité lisse le déplacement, prend le virage court et applique le retour instantanément', () => {
+  const a = createGame()
+  joinPartner(a)
+  const b = structuredClone(a)
+  Object.assign(a.players[0], { x: 1, angle: 3.1 })
+  Object.assign(b.players[0], { x: 2, angle: -3.1, dash: 0.83, steps: 2 })
+  Object.assign(a.players[1], outposts[3])
+  Object.assign(b.players[1], door)
+  const frame = interpolateDuo(a, b, 0.5)
+  assert.equal(frame.players[0].x, 1.5)
+  assert.ok(Math.abs(frame.players[0].angle - Math.PI) < 1e-5)
+  assert.equal(frame.players[0].dash, 0.83)
+  assert.equal(frame.players[0].steps, 1)
+  assert.equal(dist(frame.players[1], door), 0)
+  assert.equal(b.players[0].x, 2)
+  assert.equal(interpolateDuo(a, b, 1.1), b)
+})
+
+test('un feu reste accessible pendant le siège et respecte le transport, le vol et les duels', () => {
+  const g = secondChapter(),
+    p = g.players[0]
+  visit(g, outposts[3])
+  g.button.held = [0]
+  assert.equal(interaction(g, 0)[0], 'drop')
+  g.button.held = []
+  p.y = 1
+  assert.equal(interaction(g, 0)[0], 'jump')
+  p.y = 0
+  g.boss = { state: 'windup' }
+  assert.notEqual(interaction(g, 0)[0], 'returnHome')
+  g.boss = null
+  g.time = 730
+  assert.equal(interaction(g, 0)[0], 'returnHome')
+  act(g, 0, 'use')
+  assert.ok(dist(p, door) < 1)
+  assert.equal(g.time, 730)
+})
+test('les ressources et les seize décollages restent hors des obstacles', () => {
+  for (const item of [...loot, ...springs]) assert.ok(solids.every((o) => dist(o, item) >= o.r + 0.36))
+  for (const point of springs) {
+    const g = secondChapter(),
+      p = g.players[0]
+    Object.assign(p, point)
+    act(g, 0, 'jump')
+    run(g, 0.3)
+    assert.ok(p.glide && p.y > 3)
+  }
+})
+test('les insectes battent des ailes le jour et les lucioles prennent le relais la nuit', () => {
+  const scene = new Group(),
+    g = createGame(),
+    p = g.players[0]
+  const lights = []
+  const update = wildlife(scene, (parent) => {
+    const glow = new Group()
+    lights.push(glow)
+    parent.add(glow)
+    return glow
+  })
+  update(g, p, 0, 0)
+  const insect = scene.children.find((n) => n.visible && n.children.length === 2)
+  assert.ok(insect)
+  const wing = insect.children[0].rotation.z
+  const start = insect.position.clone()
+  update(g, p, 0.1, 0)
+  assert.ok(start.distanceTo(insect.position) > 0.01)
+  assert.notEqual(wing, insect.children[0].rotation.z)
+  assert.ok(lights.every((n) => !n.visible))
+  update(g, p, 0.2, 1)
+  assert.equal(insect.visible, false)
+  assert.ok(lights.some((n) => n.visible))
 })

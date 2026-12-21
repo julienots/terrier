@@ -16,7 +16,7 @@ export function openChannel(android, joinCode, receive, failed) {
       if (m.type === 'input' || m.type === 'action') {
         if (guest) return
         if (m.type === 'input' && Number.isFinite(m.data?.dx) && Number.isFinite(m.data?.dz))
-          local({ type: 'input', data: { dx: m.data.dx, dz: m.data.dz } })
+          local({ type: 'input', data: { dx: m.data.dx, dz: m.data.dz, run: m.data.run === true } })
         if (m.type === 'action' && typeof m.what === 'string' && m.what.length < 20) local(m)
       } else if (m.type === 'state') {
         if (!guest) return
@@ -86,10 +86,18 @@ function safe(value, depth = 0) {
 }
 export function validState(g) {
   return (
-    g?.version === 4 &&
+    g?.version === 5 &&
     g.duo === true &&
     g.players?.length === 2 &&
-    g.players.every((p) => Number.isFinite(p?.x) && Number.isFinite(p?.z)) &&
+    g.players.every((p) =>
+      ['x', 'z', 'angle', 'y', 'steps', 'reach', 'hustle', 'dash', 'speed'].every((key) =>
+        Number.isFinite(p?.[key]),
+      ),
+    ) &&
+    Array.isArray(g.enemies) &&
+    Array.isArray(g.lights) &&
+    g.lights.length === 4 &&
+    g.lights.every((v) => typeof v === 'boolean') &&
     g.boat &&
     g.plot &&
     g.bag &&
@@ -99,4 +107,36 @@ export function validState(g) {
     g.notes.every((i) => Number.isInteger(i) && i >= 0 && i < 7) &&
     safe(g)
   )
+}
+
+// Interpolate only the guest's rendered poses. Gameplay, prompts and saves use the latest host state.
+export function interpolateDuo(old, current, mix) {
+  if (mix >= 1 || mix < 0) return current
+  function pose(a, b) {
+    // Teleports, respawns and rejoining must take effect in one frame.
+    if (!a || !b || Math.hypot(a.x - b.x, a.z - b.z) > 2.7) return b
+    const copy = { ...b }
+    for (const k of ['x', 'z', 'y', 'steps', 'speed', 'hustle', 'reach', 'dash']) {
+      if (!Number.isFinite(a[k]) || !Number.isFinite(b[k])) continue
+      if ((k === 'dash' || k === 'reach') && b[k] > a[k]) continue
+      copy[k] = a[k] + (b[k] - a[k]) * mix
+    }
+    if (Number.isFinite(a.angle) && Number.isFinite(b.angle)) {
+      const delta = b.angle - a.angle
+      copy.angle = a.angle + Math.atan2(Math.sin(delta), Math.cos(delta)) * mix
+    }
+    return copy
+  }
+  return {
+    ...current,
+    players: current.players.map((p, i) => pose(old.players[i], p)),
+    enemies: current.enemies.map((e) =>
+      pose(
+        old.enemies.find((v) => v.id === e.id),
+        e,
+      ),
+    ),
+    boat: pose(old.boat, current.boat),
+    button: pose(old.button, current.button),
+  }
 }

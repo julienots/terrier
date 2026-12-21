@@ -26,6 +26,23 @@ public final class GardenLinkTest {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("cold-start")) {
+            try (Phone host = new Phone("127.0.0.3", "");
+                 Phone guest = new Phone("127.0.0.4", host.expect("code"))) {
+                host.expect("connected");
+                guest.link.send("idle");
+                host.expect("messageidle");
+                host.link.send("initial");
+                guest.expect("messageinitial");
+                Thread.sleep(32000);
+                guest.link.send("sprint");
+                host.expect("messagesprint");
+                host.link.send("ready");
+                guest.expect("messageready");
+            }
+            System.out.println("OK · reprise après 32 secondes de chargement");
+            return;
+        }
         try (Phone offline = new Phone(null, "")) { offline.expect("wifi"); }
         InetAddress local = InetAddress.getByName("192.168.10.22");
         if (!"192.168.1.1".equals(GardenLink.destination(local,"00257123456").getHostAddress()))

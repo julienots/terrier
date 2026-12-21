@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Model, TAU, attach, vec } from './models.js'
-import { rng, clamp } from './world.js'
+import { rng, clamp, floor } from './world.js'
 import { outdoors } from './surfaces.js'
 
 const { sin, cos, pow, sqrt, abs } = Math
@@ -166,7 +166,8 @@ function muzzle(head, coat, cream, dark, r) {
 
 export function fox(gray) {
   const root = new T.Group(),
-    body = attach(root, new T.Group()),
+    pivot = attach(root, new T.Group(), 0, 0.89, 0),
+    body = attach(pivot, new T.Group()),
     head = attach(body, new T.Group(), 0, 1.407, 0.032)
   const coat = gray ? 0x96a8b6 : 0xdf581a,
     dark = gray ? 0x292739 : 0x40211c,
@@ -270,41 +271,92 @@ export function fox(gray) {
     arms.push(coated(arm, body, 0.334 * s, 0.94, 0))
   }
   let stride = 0,
-    turn = 0
-  root.userData.animate = (p, clock, held, dt) => {
+    turn = 0,
+    landing = 0,
+    wasAirborne = false
+  root.userData.animate = (p, clock, held, dt, aboard = false, paddling = false) => {
     const k = 1 - Math.exp(-14 * dt)
-    stride += (clamp(p.speed / 4, 0, 1) - stride) * k
+    stride += ((aboard ? 0 : clamp(p.speed / 4, 0, 1)) - stride) * k
     const offset = Math.atan2(sin(p.angle - root.rotation.y), cos(p.angle - root.rotation.y))
     if (dt === 0 || !root.userData.posed) root.rotation.y = p.angle
     else root.rotation.y += offset * (1 - Math.exp(-19 * dt))
     root.userData.posed = true
     turn += (clamp(offset, -1, 1) - turn) * k
     const t = clock + (gray ? 1.7 : 0),
-      phase = p.steps * 0.93
+      phase = p.steps
     const walk = stride * sin(phase),
       air = p.y > 0.04
     const effort = p.hit > 0 ? sin(p.hit * 9.8) : 0
-    body.position.y = p.y + (air ? 0 : 0.012 + 0.009 * sin(t * 3) - 0.045 * abs(walk))
-    body.rotation.x = p.dash > 0.63 ? 0.51 : held ? 0.23 : p.glide ? 0.21 : 0.14 * stride
-    body.rotation.y = effort * -0.68 + walk * 0.064
-    body.rotation.z = -turn * 0.15 + walk * 0.04
+    const run = p.hustle * stride
+    const grasp = sin((Math.PI * p.reach) / 0.46)
+    const paddle = paddling ? sin(clock * 7) : 0
+    if (wasAirborne && !air) landing = 1
+    wasAirborne = air
+    const crouch = sin(Math.PI * landing)
+    landing = Math.max(0, landing - dt * 4.5)
+    // Spin around the fox's centre of mass while the feet tuck in.
+    const roll = air ? 0 : clamp((0.85 - p.dash) / 0.37, 0, 1)
+    const tuck = sin(Math.PI * roll)
+    pivot.rotation.x = roll === 1 ? 0 : TAU * roll * roll * (3 - 2 * roll)
+    pivot.position.y = 0.89 + p.y + tuck * 0.23
+    body.position.y =
+      -0.89 +
+      (air
+        ? 0
+        : 0.012 +
+          0.009 * sin(t * 3) -
+          0.055 * abs(walk) +
+          run * 0.047 * cos(phase * 2) -
+          0.092 * crouch -
+          0.058 * grasp)
+    body.rotation.x = held
+      ? 0.23
+      : p.glide
+        ? 0.21
+        : 0.11 * stride + run * 0.13 + 0.31 * grasp + 0.16 * crouch + 0.13 * paddle + 0.35 * tuck
+    body.rotation.y = effort * -0.68 + walk * (0.064 + run * 0.076) + 0.23 * paddle
+    body.rotation.z = -turn * 0.15 + walk * 0.04 + grasp * 0.091
     head.rotation.y = 0.18 * sin(t * 1.4) * (1 - stride) + turn * 0.48
     head.rotation.z = -body.rotation.z * 0.67 + 0.036 * sin(t * 1.22)
-    head.rotation.x = -body.rotation.x * 0.66 + 0.033 * sin(t * 2.7) - 0.033
+    head.rotation.x = -body.rotation.x * 0.66 + 0.033 * sin(t * 2.7) - 0.033 + 0.48 * grasp + 0.62 * tuck
     tail.rotation.y = -0.14 + 0.26 * sin(t * 2.09) + walk * 0.19 - turn * 0.64
-    tail.rotation.x = 0.085 * cos(t * 2.75) - 0.23 * stride + 0.167
+    tail.rotation.x = 0.085 * cos(t * 2.75) - 0.23 * stride + 0.167 + 0.13 * walk - 0.54 * tuck
     tail.rotation.z = 0.115 * sin(t * 3)
     const blink = 1 - 0.96 * Math.pow(Math.max(0, cos(t * 1.66)), 220)
     for (const [i, s] of [-1, 1].entries()) {
       eyes[i].scale.y = blink
       ears[i].rotation.z = -s * (0.036 + 0.22 * stride + 0.21 * Math.max(0, cos(t * 2.5 + i)) ** 64)
-      ears[i].rotation.x = -0.051 + walk * 0.09 - 0.48 * stride
-      ribbons[i].rotation.x = 0.255 * sin(t * 4 + i) + 0.52 * stride
-      const knee = air ? 0.63 : Math.max(0, cos(phase) * s) * stride * 0.87
-      legs[i].hip.rotation.x = air ? 0.27 + s * 0.35 : walk * s * 0.79 - knee * 0.42
+      ears[i].rotation.x = -0.051 + walk * 0.09 - 0.48 * stride - 0.35 * run - 0.83 * tuck
+      ribbons[i].rotation.x = 0.255 * sin(t * 4 + i) + 0.52 * stride + (run + Number(p.glide)) * 0.43
+      ribbons[i].rotation.y = turn * 0.72 + 0.28 * sin(t * 7 + i) * stride
+      const lift =
+        air || aboard
+          ? 0
+          : clamp(
+              floor(p.x + 0.147 * s * cos(root.rotation.y), p.z - 0.147 * s * sin(root.rotation.y)) -
+                floor(p.x, p.z),
+              -0.08,
+              0.08,
+            )
+      const knee = air
+        ? 0.63
+        : Math.max(0, cos(phase) * s) * stride * (0.86 + 0.26 * run) +
+          0.88 * crouch +
+          0.67 * grasp +
+          tuck * 1.35
+      legs[i].hip.position.y = 0.535 + lift
+      legs[i].hip.rotation.x = air
+        ? 0.27 + s * 0.35
+        : walk * s * (0.79 + 0.23 * run) - knee * 0.51 - 0.94 * tuck - body.rotation.x
       legs[i].ankle.rotation.x = knee
-      arms[i].rotation.z = p.glide ? s * 3.03 : s * (0.083 + (air ? 0.93 : 0))
-      arms[i].rotation.x = p.glide ? 0 : held ? -1.28 : -walk * s * 0.72 - (i ? effort * 1.61 : 0)
+      arms[i].rotation.z = p.glide ? s * 3.03 : s * (0.083 + (air ? 0.93 : 0) + (aboard ? 0.31 : 0))
+      arms[i].rotation.x = p.glide
+        ? 0
+        : held
+          ? -1.28
+          : aboard
+            ? -0.82 + paddle * 0.59
+            : -walk * s * (0.72 + 0.32 * run) - (i ? effort * 1.61 : grasp * 1.34) - tuck * 1.69
     }
   }
   return root

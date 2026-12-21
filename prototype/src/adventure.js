@@ -126,9 +126,14 @@ function bee() {
   m.ball(0, 0.04, 0.183, 0.185, 0.172, 0.15, 0x553320)
   for (const s of [-1, 1]) {
     m.ball(0.095 * s, 0.081, 0.303, 0.039, 0.046, 0.041, 0xfff1b1)
-    m.ball(0.193 * s, 0.18, 0, 0.236, 0.057, 0.098, 0xfff3cf, s * 0.56)
   }
-  return m.mesh()
+  const bee = m.mesh()
+  for (const s of [-1, 1]) {
+    const wing = new Model()
+    wing.ball(0.193 * s, 0, 0, 0.236, 0.037, 0.098, 0xfff3cf)
+    attach(bee, wing.mesh(false), 0, 0.15, 0)
+  }
+  return bee
 }
 
 // Slug, tendrils, bad seed and shield move independently to telegraph its charge.
@@ -346,6 +351,7 @@ export function adventure(scene, avatars, glow, shadow) {
       v.z + cos(t) * 1.23,
     )
     insect.rotation.y = t + Math.PI / 2
+    insect.children.forEach((wing, i) => (wing.rotation.z = (i ? 1 : -1) * (0.35 + 0.86 * sin(t * 33))))
     bell.visible = fullyOpen(g) && !g.boss
     bell.rotation.y = t * 0.72
     wings.forEach((m, i) => {

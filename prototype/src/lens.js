@@ -80,7 +80,7 @@ export function lens(renderer, scene, camera) {
        haze+=smoothstep(.57,.98,sun)*smoothstep(0.,2.8,travel);
      }
      float scatter=pow(max(0.,dot(normalize(line),normalize(vec3(.88,1.,-.73)))),4.);
-     rgb+=mix(vec3(1.,.725,.36),vec3(.048,.15,.43),darkness)*haze*8./float(MIST_TAPS)*pathLen*(.00042+.0019*scatter);
+     rgb+=mix(vec3(1.,.725,.36),vec3(.048,.15,.43),darkness)*haze*8./float(MIST_TAPS)*pathLen*(.00028+.00155*scatter);
      vec2 p=uv0-.5;
      float vignette=smoothstep(.04,.57,dot(p,p));
      rgb*=1.-vignette*.4;

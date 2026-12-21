@@ -114,7 +114,8 @@ export function attach(group, mesh, x = 0, y = 0, z = 0) {
   return mesh
 }
 export function critter(spider) {
-  const b = new Model()
+  const b = new Model(),
+    joints = []
   if (spider) {
     b.ball(0, 0.62, -0.41, 0.63, 0.61, 0.7, 0x392740, 0, 12)
     b.ball(0, 0.51, 0.28, 0.5, 0.45, 0.42, 0x201c2b)
@@ -122,20 +123,51 @@ export function critter(spider) {
       for (let i = 0; i < 4; i++) {
         const z = -0.81 + i * 0.45,
           x = s * (0.87 + 0.22 * Math.sin(i))
-        b.rod([0, 0.4, z * 0.48], [x, 0.79, z], 0.085, 0.062, 0x332139)
-        b.rod([x, 0.79, z], [x * 1.3, 0, z * 1.39], 0.062, 0.019, 0x1d1b27)
+        const leg = new Model()
+        const knee = [x, 0.39, z * 0.52]
+        leg.rod([0, 0, 0], knee, 0.085, 0.062, 0x332139)
+        leg.rod(knee, [x * 1.3, -0.4, z * 0.91], 0.062, 0.019, 0x1d1b27)
+        leg.ball(...knee, 0.077, 0.077, 0.077, 0x552f48)
+        joints.push([leg.mesh(), 0, 0.4, z * 0.48])
       }
   } else {
     b.ball(0, 0.365, -0.16, 0.52, 0.39, 0.91, 0x81519a)
     b.ball(0, 0.49, 0.26, 0.54, 0.56, 0.47, 0x532c5b)
-    for (const s of [-1, 1]) b.rod([0, 0.65, 0.38], [0.35 * s, 1.16, 0.54], 0.07, 0.04, 0xc189be)
+    for (const s of [-1, 1]) {
+      const feeler = new Model()
+      const tip = [0.35 * s, 0.51, 0.16]
+      feeler.rod([0, 0, 0], tip, 0.07, 0.04, 0xc189be)
+      feeler.ball(...tip, 0.075, 0.079, 0.075, 0xe29fd2)
+      joints.push([feeler.mesh(), 0, 0.65, 0.38])
+    }
   }
   for (const s of [-1, 1]) {
     b.ball(s * 0.195, 0.61, 0.675, 0.083, 0.115, 0.077, 0xff6640)
     b.ball(s * 0.21, 0.65, 0.736, 0.035, 0.045, 0.02, 0xffce73)
   }
   b.rod([0, 0.7, -0.24], [0.24, 1.53, -0.46], 0.17, 0, 0xd66df8)
-  return b.mesh()
+  const model = b.mesh()
+  for (const joint of joints) attach(model, ...joint)
+  return model
+}
+export function poseCritter(model, spider, t, attack) {
+  model.position.z = attack * 0.56
+  if (spider) {
+    model.rotation.x = -attack * 0.14
+    model.children.forEach((limb, i) => {
+      const side = i < 4 ? -1 : 1,
+        phase = t * 12 + i * Math.PI
+      limb.rotation.y = 0.25 * Math.sin(phase)
+      limb.rotation.z = side * 0.17 * Math.max(0, side * Math.cos(phase))
+    })
+  } else {
+    const ripple = 0.12 * Math.sin(t * 5)
+    model.scale.set(1 - ripple * 0.46, 1 - ripple, 1 + ripple + attack * 0.24)
+    model.children.forEach((feeler, i) => {
+      feeler.rotation.x = 0.26 * Math.sin(t * 4.4 + i) - attack * 0.61
+      feeler.rotation.z = 0.25 * Math.cos(t * 3 + i * 2.7)
+    })
+  }
 }
 export function button() {
   const b = new Model()

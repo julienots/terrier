@@ -1,11 +1,26 @@
+import { outerGarden } from './landscape.js'
+import { wildlife } from './life.js'
 import { fox } from './fox.js'
 import { common } from './surfaces.js'
 import { lens } from './lens.js'
 import { adventure } from './adventure.js'
 import * as T from 'three'
 import { garden } from './garden.js'
-import { vec, attach, button, resource, critter } from './models.js'
-import { rng, loot, sites, dist, height, floor, available, solids, landmarks, clamp } from './world.js'
+import { vec, attach, button, resource, critter, poseCritter } from './models.js'
+import {
+  rng,
+  loot,
+  sites,
+  nearest,
+  outposts,
+  dist,
+  height,
+  floor,
+  available,
+  solids,
+  landmarks,
+  clamp,
+} from './world.js'
 function glowTexture() {
   const el = document.createElement('canvas')
   el.width = el.height = 64
@@ -133,6 +148,8 @@ export function makeView(canvas) {
     s.scale.setScalar(size)
     return s
   }
+  const updateOutposts = outerGarden(scene, glow),
+    updateWildlife = wildlife(scene, glow)
   const updateQuest = adventure(scene, avatars, glow, shadow)
   const halos = [
     [-4.25, 1.97, 3.8],
@@ -169,7 +186,7 @@ export function makeView(canvas) {
   const missiles = Array.from({ length: 6 }, () => glow(scene, 0, 0, 0, 0.61))
   const seeds = [],
     random = rng(3005)
-  for (let i = 0; i < 1650; i++) seeds.push(random() * 110 - 55, random() * 12, random() * 110 - 55)
+  for (let i = 0; i < 4400; i++) seeds.push(random() * 200 - 100, random() * 13, random() * 200 - 100)
   const geom = new T.BufferGeometry()
   geom.setAttribute('position', new T.Float32BufferAttribute(seeds, 3))
   const pollen = attach(
@@ -190,6 +207,7 @@ export function makeView(canvas) {
     flight = 0,
     combat = 0,
     overhead = 0,
+    clearing = 0,
     night = 0,
     clock = 0
   function render(g, id, yaw, pitch, dt, zoom = 0) {
@@ -251,7 +269,14 @@ export function makeView(canvas) {
       sh.position.set(p.x, floorY + 0.053, p.z)
       m.position.set(p.x, floorY, p.z)
       m.rotation.z = p.down ? 1.39 : 0
-      m.userData.animate(p, clock, b.held.includes(i), dt)
+      m.userData.animate(
+        p,
+        clock,
+        b.held.includes(i),
+        dt,
+        aboard,
+        g.boat.crew[1] === i && g.boat.paddling,
+      )
     })
     enemies.forEach(({ base, bar }, i) => {
       const e = g.enemies[i]
@@ -259,7 +284,9 @@ export function makeView(canvas) {
       if (!e) return
       base.children[0].visible = !e.spider
       base.children[1].visible = e.spider
-      base.position.set(e.x, floor(e.x, e.z) + 0.09 * Math.abs(Math.sin(clock * 8)), e.z)
+      const lunge = Math.sin(Math.PI * clamp(1 - ((e.spider ? 1.5 : 2) - e.cool) / 0.31, 0, 1))
+      poseCritter(base.children[e.spider ? 1 : 0], e.spider, clock + i * 0.68, lunge)
+      base.position.set(e.x, floor(e.x, e.z), e.z)
       base.rotation.y = e.angle
       base.rotation.x = e.flash ? -0.41 : 0
       bar.scale.set((e.hp / e.max) * 1.54, 0.122, 1)
@@ -280,15 +307,30 @@ export function makeView(canvas) {
     overhead +=
       ((g.boss?.kind === 'hornet' ? g.boss.y * 0.68 : suspended ? g.boss.y : 0) - overhead) * alpha
     lift += (player.y - lift) * Math.min(1, alpha * 1.9)
+    const fire = nearest(player, outposts)
+    const close = clamp((24 - dist(player, fire)) / 12, 0, 1)
+    const facing = clamp(
+      ((player.x - fire.x) * Math.sin(yaw) + (player.z - fire.z) * Math.cos(yaw)) / 4,
+      0,
+      1,
+    )
+    clearing += (close * facing * (1 - flight) - clearing) * Math.min(1, dt * 3)
+    const panorama = zoom ? 0 : clearing
+    scene.fog.density = 0.026 - 0.007 * panorama
     const reach = zoom
       ? zoom
       : (innerWidth < innerHeight ? 5.65 : 5.38) +
+        0.65 * player.hustle +
         3 * flight +
+        2.45 * panorama +
         3.7 * combat +
         (g.boat.crew.includes(id) ? 2.4 : 0)
     const target = vec(
       player.x,
-      level + (zoom ? 1.34 + player.y : 1.52 + overhead * 0.89 + lift * (0.32 + 0.65 * flight)),
+      level +
+        (zoom
+          ? 1.34 + player.y
+          : 1.52 + 0.41 * panorama + overhead * 0.89 + lift * (0.32 + 0.65 * flight)),
       player.z,
     )
     const inclination = clamp(pitch + (zoom ? 0 : 0.13 * flight + 0.24 * combat), -0.21, 1.15)
@@ -297,6 +339,10 @@ export function makeView(canvas) {
       Math.sin(inclination),
       Math.cos(yaw) * Math.cos(inclination),
     )
+    // Shift the camera and its target together. Include the offset in collision tests.
+    const shoulder = panorama * 0.194
+    vector.x += Math.cos(yaw) * shoulder
+    vector.z -= Math.sin(yaw) * shoulder
     let distance = reach
     house.visible = true
     // Prevent the camera from crossing the stump or a tree.
@@ -328,19 +374,22 @@ export function makeView(canvas) {
         Math.hypot(dx, dz) < 8
       prop.visible = !(i === huntSite && obstructed)
     })
+    updateOutposts(g, player, clock)
+    updateWildlife(g, player, clock, night)
     updateQuest(g, player, clock, house.visible)
     halos.forEach((s) => (s.visible = house.visible))
     avatars[id].visible = distance > 1.82
     camera.position.copy(target).addScaledVector(vector, distance)
     camera.position.y = Math.max(camera.position.y, floor(camera.position.x, camera.position.z) + 0.47)
     updateGarden(g, clock, player, camera.position.distanceTo(target))
-    camera.lookAt(target)
+    const side = distance * shoulder
+    camera.lookAt(target.x + Math.cos(yaw) * side, target.y, target.z - Math.sin(yaw) * side)
     dome.position.copy(camera.position)
     if (quality === 0) renderer.render(scene, camera)
     else
       shoot(
         camera.position.distanceTo(target),
-        zoom ? 1.5 : 0.89 - combat * 0.69 - flight * 0.51,
+        zoom ? 1.5 : Math.max(0.13, 0.89 - combat * 0.69 - flight * 0.51 - panorama * 0.54),
         quality,
       )
   }

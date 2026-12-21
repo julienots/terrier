@@ -1,14 +1,18 @@
 # Terrier pour Android
 
-[**Télécharger Terrier 0.5.0 pour Android**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.5.0.apk)
+[**Télécharger Terrier 0.6.0 pour Android**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk)
 
 Terrier fonctionne sur Android 8 ou plus récent avec Android System WebView compatible WebGL 2. Le solo fonctionne hors ligne. Le duo utilise le réseau Wi-Fi local, sans ordinateur ni serveur externe.
 
-**Mise à jour** — Installe l’APK par-dessus la version 0.3.0 ou 0.4.0 sans désinstaller le jeu. Choisis **Mettre à jour** pour conserver ta sauvegarde.
+**Mise à jour** — Installe l’APK par-dessus la version 0.3.0, 0.4.0 ou 0.5.0 sans désinstaller le jeu. Choisis **Mettre à jour** pour conserver ta sauvegarde.
 
 Ouvre le fichier APK sur le téléphone. Si Android demande une autorisation, accorde **Installer des applications inconnues** uniquement au navigateur ou au gestionnaire de fichiers utilisé pour ouvrir l’APK. Tu peux retirer cette autorisation après l’installation.
 
 Le bouton Retour ouvre la pause ou ferme le menu actif. Le mode photo utilise le sélecteur de fichiers Android pour enregistrer les images. Les sauvegardes sont stockées dans l’application et sont distinctes des parties du navigateur. Une désinstallation les efface.
+
+## Explorer les nouveaux sentiers
+
+Ouvre la carte et choisis **Moulin**, **Serre**, **Verger** ou **Carillon**. Pousse le joystick jusqu’au bord pour sprinter. Son cercle devient doré. Touche **Allumer** près du brasero, puis **Rentrer** quand tu veux retourner à la souche. Si tu es en duo, l’autre renard reste sur place. Les quatre feux accélèrent le vol dès que tu disposes du Cœur II.
 
 ## Jouer à deux
 
@@ -41,7 +45,7 @@ export TERRIER_PASSWORD_FILE="$HOME/.terrier/password"
 
 Le script requiert un magasin PKCS12 avec l’alias `terrier` et le même mot de passe pour le magasin et la clé. Le fichier privé indiqué par `TERRIER_PASSWORD_FILE` contient ce mot de passe sur une seule ligne. Conserver ces deux fichiers hors du dépôt, avec une sauvegarde privée. Android exige la même clé et un code de version supérieur pour mettre à jour une installation existante.
 
-Le script vérifie l’alignement, la signature et l’identité du HTML embarqué avant de produire `android/build/Terrier-0.5.0.apk`. Les permissions Android `INTERNET` et `ACCESS_NETWORK_STATE` servent aux sockets du duo et à la sélection du réseau Wi-Fi. Le chargement réseau dans la WebView reste désactivé. L’interface de jeu et les ressources sont intégrées à l’APK.
+Le script vérifie l’alignement, la signature et l’identité du HTML embarqué avant de produire `android/build/Terrier-0.6.0.apk`. Les permissions Android `INTERNET` et `ACCESS_NETWORK_STATE` servent aux sockets du duo et à la sélection du réseau Wi-Fi. Le chargement réseau dans la WebView reste désactivé. L’interface de jeu et les ressources sont intégrées à l’APK.
 
 ### Vérifier le transport local avec le JDK
 
@@ -51,4 +55,10 @@ Depuis `prototype`, le test ci-dessous simule les deux téléphones sur la boucl
 mkdir -p android/build/test
 javac -encoding UTF-8 -d android/build/test android/src/GardenLink.java android/test/GardenLinkTest.java
 java -cp android/build/test com.julienots.terrier.GardenLinkTest
+```
+
+Pour simuler un premier rendu qui prend 32 secondes et vérifier que les deux appareils restent connectés, relancer le test avec l’argument `cold-start`.
+
+```sh
+java -cp android/build/test com.julienots.terrier.GardenLinkTest cold-start
 ```

@@ -1,5 +1,18 @@
 import { icon } from './icons.js'
-import { fullyOpen, quest, sites, valves, springs, packet, dock, nearest, isNight } from './world.js'
+import {
+  fullyOpen,
+  quest,
+  sites,
+  outposts,
+  regions,
+  worldRadius,
+  valves,
+  springs,
+  packet,
+  dock,
+  nearest,
+  isNight,
+} from './world.js'
 import { protectedByShell } from './guardian.js'
 
 export function journal(g, id, button) {
@@ -77,6 +90,14 @@ export function journal(g, id, button) {
       g.boat.cleared,
     ],
     [
+      'lantern',
+      'Les quatre feux',
+      'Ouvre la carte pour choisir un feu. Allume les quatre pour accélérer le vol. ' +
+        g.lights.filter(Boolean).length +
+        ' / 4 feux allumés.',
+      g.lights.every(Boolean),
+    ],
+    [
       'note',
       'Réunir les sept notes',
       g.notes.length === 7
@@ -85,11 +106,11 @@ export function journal(g, id, button) {
       g.notes.length === 7,
     ],
   ]
-  if (heart) tasks.splice(0, g.built.garden ? 8 : 4)
+  if (heart) tasks.splice(0, g.boat.cleared ? 11 : g.built.garden ? 8 : 4)
   const current = tasks.findIndex((t) => !t[3])
   return (
     `<div class="logbook"><div class="paper">
-   <p>${g.built.garden ? (g.boat.cleared ? 'La mare chante à nouveau. La feuille reste à toi.' : 'Le miroir de la soucoupe dérive sur un bouchon. Ramène-le pour réveiller la mare.') : heart ? (g.plot.cleared ? '« Ne laisse pas sécher les mèches. » La note du potager résonne à nouveau.' : 'La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
+   <p>${g.built.garden ? (g.boat.cleared ? 'Au-delà des grands arbres, quatre feux balisent le chemin de la souche.' : 'Le miroir de la soucoupe dérive sur un bouchon. Ramène-le pour réveiller la mare.') : heart ? (g.plot.cleared ? '« Ne laisse pas sécher les mèches. » La note du potager résonne à nouveau.' : 'La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
    <ol>${tasks.map(([pic, title, info, done], i) => `<li class="${done ? 'done' : i === current ? 'active' : ''}"><span>${done ? '✓' : icon(pic)}</span><div><b>${title}</b><small>${info}</small></div></li>`).join('')}</ol>
    </div><div class="book-actions">` +
     (current === -1
@@ -190,7 +211,7 @@ export function tip(b) {
   return protectedByShell(b) ? 'Coque active · attire-la contre le dé' : 'Place-toi devant le dé'
 }
 
-export function atlas(g, id) {
+export function atlas(g, id, closeUp = false) {
   const p = g.players[id]
   const dots = sites
     .map((s) => {
@@ -206,7 +227,7 @@ export function atlas(g, id) {
       return `<g data-site="${s.id}" transform="translate(${s.x},${s.z})" style="cursor:pointer">
     <circle r="5.6" fill="#133d31" stroke="#edd598" stroke-width=".55"/>
     <text y="2.3" text-anchor="middle" fill="${note ? '#a6e981' : '#ffce60'}" font-size="7">${sigil}</text>
-    <text text-anchor="middle" y="9.5" font-size="3.3" fill="white" stroke="#304323" stroke-width=".8" paint-order="stroke">${s.name.split(' ')[0]}</text></g>`
+    <text opacity="${closeUp ? 1 : 0}" text-anchor="middle" y="9.5" font-size="3.3" fill="white" stroke="#304323" stroke-width=".8" paint-order="stroke">${s.name.split(' ')[0]}</text></g>`
     })
     .join('')
   const spigots = valves
@@ -235,16 +256,27 @@ export function atlas(g, id) {
         `<circle cx="${player.x}" cy="${player.z}" r="2" fill="${i === id ? '#ed6d2c' : '#84cfe8'}" stroke="white" stroke-width=".7" pointer-events="none"/>`,
     )
     .join('')
-  return `<svg id="atlas" viewBox="-58 -58 116 116" xmlns="http://www.w3.org/2000/svg">
-  <circle r="58" fill="#75884b"/><circle r="54" stroke="#dadd85" stroke-dasharray="2 2" fill="#9ea45d" stroke-width=".6"/><ellipse cx="26" cy="17" rx="11" ry="9" fill="#4a8f89" stroke="#b1d0a6"/>
+  const edge = closeUp ? 54 : worldRadius + 6
+  const beacons = outposts
+    .map(
+      (s) => `<g data-outpost="${s.id}" transform="translate(${s.x},${s.z})" style="cursor:pointer">
+  <circle r="8" fill="${g.lights[s.id] ? '#ffcf63' : '#462e1c'}" stroke="#fff1bc" stroke-width=".8"/>
+  <path d="M0 -5Q7 1 1 5Q-5 5 -4 0Q-2 2 0 -5" fill="${g.lights[s.id] ? '#b65017' : '#ffb341'}"/>
+  <text y="${s.id === 0 ? -10 : 14}" text-anchor="middle" fill="white" font-size="6.8" stroke="#243323" stroke-width="1" paint-order="stroke">${s.label}</text></g>`,
+    )
+    .join('')
+  return `<div class="atlas-tools"><button data-cmd="zoommap">${closeUp ? 'Tout le jardin' : 'Zoom centre'}</button><span>Feux · ${g.lights.filter(Boolean).length}/4</span></div>
+  <svg id="atlas" viewBox="${-edge} ${-edge} ${edge * 2} ${edge * 2}"  xmlns="http://www.w3.org/2000/svg">
+  <circle r="95" fill="#426d4e"/><circle r="90" fill="#708e51"/><path d="M0 -76V76M-76 0H76" stroke="#e9c881" stroke-dasharray="3 2" stroke-width="2"/><circle r="54" stroke="#dadd85" stroke-dasharray="2 2" fill="#9ea45d" stroke-width=".6"/><ellipse cx="26" cy="17" rx="11" ry="9" fill="#4a8f89" stroke="#b1d0a6"/>
   <g stroke="#ebcc86" stroke-width="2" fill="none">${sites.map((s) => '<path d="M-3 0 Q ' + s.x * 0.7 + ' ' + s.z * 0.7 + ' ' + s.x + ' ' + s.z + '"/>').join('')}</g>
-  <g fill="#183c2b">${Array.from({ length: 69 }, (_, i) => '<circle cx="' + 55 * Math.cos(i * 2.39) + '" cy="' + 55 * Math.sin(i * 2.39) + '" r="' + (2 + (i % 4)) + '"/>').join('')}</g>
-  ${dots}
+  <g fill="#183c2b">${Array.from({ length: 106 }, (_, i) => '<circle cx="' + 92 * Math.cos(i * 2.39) + '" cy="' + 92 * Math.sin(i * 2.39) + '" r="' + (2 + (i % 4)) + '"/>').join('')}</g>
+  ${dots}${beacons}
   <g data-site="home" style="cursor:pointer"><circle cx="-3" r="4.3" fill="#80422b"/><text text-anchor="middle" x="-3" y="1.7" fill="#fff3ba" font-size="6">⌂</text></g>
   ${spigots}${flowers}
   <g data-dock="" transform="translate(${dock.x},${dock.z})" style="cursor:pointer"><circle r="3.9" fill="#125363" stroke="#ffe0a2" stroke-width=".6"/><path d="M-2.8 0h5.6l-1.6 2h-2.4ZM0-3v3h2Z" fill="#ffe2a1"/></g>
   ${g.built.heart && !g.plot.ribbon ? `<g data-packet="" transform="translate(${packet.x},${packet.z})"><circle r="3.3" fill="#b63a28" stroke="#ffe0a2" stroke-width=".6"/><path d="M0 -2v2.5m0 .7v.7" stroke="white" stroke-width=".9"/></g>` : ''}
   ${markers}</svg>
-  <p>${nearest(p, sites).name} · ${g.notes.length}/7 notes · ${g.valves.filter(Boolean).length}/2 vannes</p>
-  <p class="hint">Touche une note, une goutte${g.built.heart ? ', une fleur orange' : ''} ou la souche pour la repérer.</p>`
+  <div class="beacon-keys">${outposts.map((s) => `<button data-cmd="fire${s.id}">${g.lights[s.id] ? '✓ ' : ''}${s.label}</button>`).join('')}</div>
+  <p>${nearest(p, regions).name} · ${g.notes.length}/7 notes · ${g.valves.filter(Boolean).length}/2 vannes</p>
+  <p class="hint">Touche un lieu pour le suivre. Chaque feu allumé permet de rentrer à la souche.</p>`
 }

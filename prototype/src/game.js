@@ -11,6 +11,7 @@ import {
 } from './guardian.js'
 import {
   door,
+  outposts,
   mooring,
   maxHealth,
   totalWaves,
@@ -50,11 +51,14 @@ function player(x) {
     inv: 0,
     down: 0,
     steps: 0,
+    hustle: 0,
+    reach: 0,
   }
 }
 export function createGame() {
   return {
-    version: 4,
+    version: 5,
+    lights: [false, false, false, false],
     boat: {
       ...mooring,
       angle: Math.PI / 2,
@@ -93,8 +97,8 @@ export function createGame() {
   }
 }
 export function restoreGame(data) {
-  if (![1, 2, 3, 4].includes(data?.version) || data.players?.length !== 2) return
-  const g = { ...createGame(), ...data, version: 4 }
+  if (![1, 2, 3, 4, 5].includes(data?.version) || data.players?.length !== 2) return
+  const g = { ...createGame(), ...data, version: 5 }
   // Keep the old note and home, even when upgrading an existing garden.
   g.players = g.players.map((p) => ({ ...player(p.x), ...p }))
   unplug(g)
@@ -277,6 +281,44 @@ export function act(g, id, what) {
     notify(g, (id ? 'Brume' : 'Sureau') + ' t’appelle', 660)
   } else if (what === 'use') {
     const [key, , k] = interaction(g, id)
+    if (
+      [
+        'gather',
+        'light',
+        'handle',
+        'ribbon',
+        'cut',
+        'mirror',
+        'reflect',
+        'valve',
+        'note',
+        'carry',
+      ].includes(key)
+    )
+      p.reach = 0.46
+    if (key === 'light') {
+      g.lights[k] = true
+      g.bag.grain += 6
+      g.bag.wood += 3
+      notify(
+        g,
+        g.lights.every(Boolean)
+          ? 'Quatre feux ! Vol en samare accéléré'
+          : outposts[k].label + ' · +3 bois · +6 graines · ' + g.lights.filter(Boolean).length + '/4',
+        784,
+      )
+    }
+    if (key === 'returnHome') {
+      Object.assign(p, {
+        x: door.x + id,
+        z: door.z + 0.72,
+        angle: Math.PI,
+        speed: 0,
+        hustle: 0,
+        dash: 0,
+      })
+      notify(g, (id ? 'Brume' : 'Sureau') + ' rejoint la souche', 587)
+    }
     if (key === 'jump') act(g, id, key)
     const boat = g.boat
     if (key === 'handle') {
@@ -290,6 +332,7 @@ export function act(g, id, what) {
     if (key === 'boat') {
       boat.crew.push(id)
       p.dash = 0
+      p.hustle = 0
       navigate(g, [], 0)
       notify(
         g,
@@ -478,8 +521,9 @@ export function tick(g, inputs, dt) {
   for (const key in g.taken) if ((g.taken[key] -= dt) <= 0) delete g.taken[key]
   navigate(g, inputs, dt)
   for (const [id, p] of players.entries()) {
-    for (const k of ['cool', 'dash', 'inv', 'hit', 'down']) p[k] = Math.max(0, p[k] - dt)
+    for (const k of ['cool', 'dash', 'inv', 'hit', 'down', 'reach']) p[k] = Math.max(0, p[k] - dt)
     if (!p.hp) {
+      p.hustle = 0
       p.speed = 0
       if (p.down === 0) Object.assign(p, player(door.x + id), { z: door.z + 1, inv: 3 })
       continue
@@ -499,15 +543,20 @@ export function tick(g, inputs, dt) {
     if (mag > 0.05 && p.hit < 0.15) p.angle = Math.atan2(dx, dz)
     const oldX = p.x,
       oldZ = p.z
+    const wet = lake(p.x, p.z) < 8
+    const sprint = input.run === true && mag > 0.72 && !hauling && !wet && !p.glide && p.hit === 0
+    p.hustle += clamp((sprint ? 1 : 0) - p.hustle, -dt * 6, dt * 4)
     const speed = p.glide
-      ? 8.5
+      ? g.lights.every(Boolean)
+        ? 11
+        : 8.5
       : hauling
         ? carriers.length === 2
           ? 4
           : 2.1
-        : lake(p.x, p.z) < 8
+        : wet
           ? 2.4
-          : 5.7
+          : 5.7 + p.hustle * 3.6
     if (p.dash > 0.63) move(p, Math.sin(p.angle) * dt * 13, Math.cos(p.angle) * dt * 13)
     else move(p, (dx * dt * speed) / Math.max(1, mag), (dz * dt * speed) / Math.max(1, mag))
     if (hauling && carriers.length === 2 && dist(p, players[1 - id]) > 2.8) {
@@ -515,7 +564,7 @@ export function tick(g, inputs, dt) {
       p.z = oldZ
     }
     p.speed = Math.hypot(p.x - oldX, p.z - oldZ) / dt
-    p.steps += p.speed * dt * 2.7
+    if (!p.y) p.steps += p.speed * dt * (2.7 - 0.64 * p.hustle)
     p.vy -= 17 * dt
     if (p.glide) p.vy = Math.max(-1.85, p.vy)
     const drop = p.y > 0 ? floor(oldX, oldZ) - floor(p.x, p.z) : 0
