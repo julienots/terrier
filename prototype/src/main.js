@@ -236,9 +236,19 @@ async function story(shots) {
   lastFrame = performance.now()
 }
 async function finale() {
-  await story(epilogue)
+  const nap = (ms) => new Promise((r) => setTimeout(r, ms))
   telling = true
+  resetInput()
   show('#hud', false)
+  const whole = await tell(epilogue.slice(0, 2), view, game)
+  // The last picture, and the credits, belong to the stump.
+  document.body.classList.add('veiled')
+  await nap(380)
+  view.film = null
+  command('travel:-1')
+  await nap(500)
+  document.body.classList.remove('veiled')
+  if (whole) await tell(epilogue.slice(2), view, game)
   await credits(game, view)
   telling = false
   view.film = null
@@ -468,7 +478,7 @@ function worldMenu(close = false) {
     const key = e.target.closest('[data-camp]')?.dataset.camp
     if (!key) return
     if (key === 'cistern') guide = cistern
-    else if (atCamp() && (key === 'home' || game.saga.camps[+key])) return voyage(key === 'home' ? -1 : +key)
+    else if ((atCamp() || (game.saga.ended && key === 'home')) && (key === 'home' || game.saga.camps[+key])) return voyage(key === 'home' ? -1 : +key)
     else guide = key === 'home' ? door : camps[+key]
     close()
     focusOn(guide)

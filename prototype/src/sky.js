@@ -13,8 +13,8 @@ const day = [
   [430, 0xffe0a8, 0xdcd6bc, 0x5597cf, 0xffc074, 3.9, 1.2],
   [560, 0xffb468, 0xf0c08a, 0x5b86b8, 0xff8f3c, 3.3, 1.05],
   [650, 0xff9a62, 0xd99a7c, 0x4a6496, 0xff7a40, 2.3, 0.9],
-  [705, 0xa796d0, 0x6c6590, 0x26345f, 0x9a6a80, 1.7, 0.95],
-  [735, 0x9ab8ff, 0x233862, 0x0a1430, 0x4a6aa8, 1.7, 0.72],
+  [705, 0xa796d0, 0x6c6590, 0x26345f, 0x9a6a80, 1.8, 1.15],
+  [735, 0x9ab8ff, 0x233862, 0x0a1430, 0x4a6aa8, 1.9, 1.0],
   [1e9, 0x9ab8ff, 0x1a2b50, 0x060d22, 0x42609c, 1.35, 0.5],
 ].map(([t, a, b, c, d, e, f]) => ({ t, sun: color(a), low: color(b), high: color(c), glow: color(d), power: e, fill: f }))
 const out = { sun: color(0), low: color(0), high: color(0), glow: color(0), power: 1, fill: 1 }

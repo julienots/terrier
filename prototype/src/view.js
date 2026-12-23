@@ -604,7 +604,7 @@ export async function makeView(canvas, tell = async () => {}) {
     L.lift.value.set(lx + 0.006 * gr - 0.004 * n, ly + 0.004 * gr, lz + 0.022 * n)
     L.gain.value.set(gx + gr * 1.03 - 0.06 * n, gy + gr, gz + gr * 0.95 + 0.1 * n)
     L.colour.value = sat + gr * 1.1 - 0.12 * hour.rain
-    L.exposure.value = 0.95 + 0.42 * night + glowwood * 0.25
+    L.exposure.value = 0.95 + 0.5 * night + glowwood * 0.25
     L.focus.value = focus
     L.aperture.value = film ? film.blur : zoom ? 1.35 : max(0.12, 0.6 - combat * 0.4 - flight * 0.4 - panorama * 0.4)
     L.bloom.value = 0.075 + 0.05 * night

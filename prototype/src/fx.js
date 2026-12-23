@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { airUniform, airHead } from './air.js'
-import { floor } from './world.js'
+import { floor, waterLevel } from './world.js'
 const { random, max, min, sin, cos, PI } = Math
 
 const pointHead = `uniform vec4 air[11];uniform float high;`
@@ -170,9 +170,9 @@ function rainfall(scene, n) {
       void main(){float t=air[0].w;vec3 b=vec3(26.,15.,26.);vec3 v=vec3(air[8].x*3.,-19.-seed.w*5.,air[8].y*3.);
       vec3 p=seed.xyz*b+v*t;p=p-b*floor((p-cameraPosition)/b+.5);
       vec3 s=normalize(cross(v,p-cameraPosition));
-      p+=s*position.x*.009-v*.034*position.y;a=air[8].w*step(seed.w,air[8].w)*(1.-position.y);
+      p+=s*position.x*max(.011,length(p-cameraPosition)*.0016)-v*.044*position.y;a=air[8].w*step(seed.w,air[8].w)*(1.-position.y);
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-      fragmentShader: `${airHead}varying float a;void main(){gl_FragColor=vec4(air[2].rgb*1.1+air[1].rgb*.08,a*.36);}`,
+      fragmentShader: `${airHead}varying float a;void main(){gl_FragColor=vec4(air[2].rgb*1.35+air[1].rgb*.12+vec3(.03,.04,.055),min(.8,a*.62));}`,
     }),
   )
   m.frustumCulled = false
@@ -181,6 +181,7 @@ function rainfall(scene, n) {
   return m
 }
 export function makeFx(scene, low) {
+  let splash = 0
   const sparks = new Cloud(scene, low ? 240 : 420, true),
     dust = new Cloud(scene, low ? 140 : 260, false),
     mood = swarm(scene, low ? 380 : 800, sparks.high),
@@ -235,6 +236,17 @@ export function makeFx(scene, low) {
     },
     update(dt, wet) {
       rain.visible = wet > 0.02
+      // Drops burst on the ground around the fox.
+      const at = airUniform.value
+      splash += wet > 0.1 ? min(dt, 0.05) * 70 * wet : 0
+      for (; splash > 1; splash--) {
+        const a = random() * 6.283,
+          r = 1 + Math.sqrt(random()) * 13,
+          X = at[20] + sin(a) * r,
+          Z = at[22] + cos(a) * r,
+          Y = Math.max(floor(X, Z), waterLevel) + 0.06
+        for (let i = 0; i < 2; i++) dust.add(X, Y, Z, (random() - 0.5) * 1.1, 1 + random() * 1.1, (random() - 0.5) * 1.1, 0.26, 0.07, 0xc4d4e2, { pull: 9, drag: 0.4, a: 0.7 })
+      }
       sparks.update(dt)
       dust.update(dt)
     },

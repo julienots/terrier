@@ -39,7 +39,7 @@ export const lands = [
     color: 0xf0c456,
     gift: 'Selle de scarabée',
     perk: 'Appelle ta monture où que tu sois.',
-    grass: [0.86, 0.76, 0.24],
+    grass: [0.72, 0.72, 0.3],
     tall: 2.5,
     dense: 1,
     fog: 0xf3d9a0,

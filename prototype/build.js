@@ -47,7 +47,7 @@ export async function bundle() {
       load('node_modules/' + name + '/LICENSE'),
     ),
   ])
-  const style = css.replace('SILHOUETTE', word).replace('FONT_TITLE', heading).replace('FONT_UI', ui)
+  const style = css.replace('SILHOUETTE', word).replace('BACKDROP', await url('src/studio/souche.webp', 'image/webp')).replace('FONT_TITLE', heading).replace('FONT_UI', ui)
   return (
     html.replace('MOT', word).replace('POINT', drop).replace('/*STYLE*/', () => style).replace('/*JS*/', () => code.outputFiles[0].text) +
     '\n<!--\n' +

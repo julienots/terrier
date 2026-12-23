@@ -298,9 +298,24 @@ function decor(scene) {
       r = 7.8 + random() * 1.25,
       x = 26 + (sin(a) * r) / 0.85,
       z = 17 + cos(a) * r,
-      h = 1 + random() * 3
-    m.post(x, -0.75, z, 0.065, 0.044, h, 0x789534, 5)
-    m.post(x, h - 0.76, z, 0.15, 0.13, 0.69, 0x8c461b, 6)
+      h = 1 + random() * 3,
+      lean = (random() - 0.5) * 0.5,
+      tilt = (random() - 0.5) * 0.5,
+      top = [x + lean, h - 0.7, z + tilt]
+    // Bulrush: a bent stem, a velvet head with soft ends, a dry spike, two long leaves.
+    m.rod([x, -0.75, z], [x + lean * 0.35, h * 0.5 - 0.72, z + tilt * 0.35], 0.05, 0.042, 0x6f8c33, 5)
+    m.rod([x + lean * 0.35, h * 0.5 - 0.72, z + tilt * 0.35], top, 0.042, 0.03, 0x86a040, 5)
+    if (i % 3) {
+      m.ball(top[0] + lean * 0.12, top[1] + 0.3, top[2] + tilt * 0.12, 0.115, 0.4, 0.115, i % 2 ? 0x6b3a1c : 0x7d4a26, -lean * 0.25, 9)
+      m.rod([top[0] + lean * 0.2, top[1] + 0.62, top[2] + tilt * 0.2], [top[0] + lean * 0.32, top[1] + 0.98, top[2] + tilt * 0.32], 0.022, 0.006, 0xb89a5c, 4)
+    }
+    for (const s of [-1, 1]) {
+      const b = a + s * 1.3 + random(),
+        far = 0.22 + random() * 0.4,
+        mid = [x + sin(b) * far * 0.4, h * 0.45 - 0.7, z + cos(b) * far * 0.4]
+      m.rod([x, -0.75, z], mid, 0.05, 0.04, 0x5f7f2c, 3)
+      m.rod(mid, [x + sin(b) * far, h * 0.82 - 0.7, z + cos(b) * far], 0.04, 0.004, 0x8fae48, 3)
+    }
   }
   // The forgotten garden spade
   const shovel = new Model()

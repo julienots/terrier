@@ -77,7 +77,7 @@ const pan = (a, b, fov = 40, blur = 0.7) => (k) => ({
 const smooth = (k) => k * k * (3 - 2 * k)
 export const prologue = [
   { text: 'Un soir d’octobre, le jardinier a posé ses outils et n’est jamais revenu.', time: 5.4, shot: () => pan([15, 7.5, 23, -3, 3, 0], [8, 4.2, 15, -3, 3.2, 0]) },
-  { text: 'Au fond du domaine, la vieille citerne s’est fendue. Une encre noire est remontée par les racines. Ici, on l’appelle la Ronce.', time: 7.2, shot: () => pan([-13, 2.2, 10, -3, 2.6, 0], [-9.5, 5.6, 9, -3, 4.4, 0]) },
+  { text: 'Au fond du domaine, la vieille citerne s’est fendue. Une encre noire est remontée par les racines. Ici, on l’appelle la Ronce.', time: 7.2, shot: () => pan([1.9, 0.8, 7.8, -1.6, 0.8, 1.5], [3.6, 2.9, 9, -2.4, 3, 0]) },
   {
     text: 'Sureau n’est pas plus haut qu’une botte. Mais il a une aiguille, et tout un pays à reprendre.',
     time: 6.4,
@@ -86,7 +86,7 @@ export const prologue = [
         y = floor(p.x, p.z),
         s = Math.sin(p.angle),
         c = Math.cos(p.angle)
-      return pan([p.x + s * 3.4 + c * 1.2, y + 0.9, p.z + c * 3.4 - s * 1.2, p.x, y + 1.25, p.z], [p.x + s * 2.7 - c * 0.6, y + 1.35, p.z + c * 2.7 + s * 0.6, p.x, y + 1.3, p.z], 38, 1.2)
+      return pan([p.x + s * 4.4 + c * 1.5, y + 0.9, p.z + c * 4.4 - s * 1.5, p.x, y + 1.05, p.z], [p.x + s * 3.6 - c * 0.7, y + 1.4, p.z + c * 3.6 + s * 0.7, p.x, y + 1.15, p.z], 38, 1.2)
     },
   },
 ]
@@ -118,7 +118,7 @@ export const epilogue = [
     shot: (g) => {
       const p = g.players[0],
         y = floor(p.x, p.z)
-      return pan([p.x + 5, y + 3, p.z + 6, p.x, y + 1.6, p.z], [p.x + 13, y + 12, p.z + 17, p.x, y + 6, p.z], 44, 0.4)
+      return pan([p.x + 1.5, y + 2, p.z + 5, p.x, y + 1.5, p.z], [2.5, 5.2, 22, -2.2, 3.6, 1], 46, 0.5)
     },
   },
 ]
@@ -146,6 +146,7 @@ export async function tell(shots, view, game) {
     }
   }
   show('#film', false)
+  return !stop
 }
 export async function credits(game, view) {
   const n = game.saga.dew.length
@@ -173,7 +174,8 @@ export async function credits(game, view) {
   const y = floor(p.x, p.z)
   while (!stop) {
     const t = (performance.now() - begun) / 1000,
-      a = p.angle + 0.5 + t * 0.045,
+      // Swing in front of the porch at home, turn slowly around the fox elsewhere.
+      a = Math.hypot(p.x, p.z) < 12 ? 0.25 + 0.75 * Math.sin(t * 0.07) : p.angle + 0.5 + t * 0.045,
       r = 7 + 3 * Math.sin(t * 0.08)
     eye.set(p.x + Math.sin(a) * r, y + 2.6 + Math.sin(t * 0.11), p.z + Math.cos(a) * r)
     eye.y = Math.max(eye.y, floor(eye.x, eye.z) + 0.6)

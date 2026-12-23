@@ -545,7 +545,8 @@ export function travel(g, id, k) {
   const p = g.players[id],
     s = g.saga
   if (s.fight || g.boss || p.y || g.button.held.includes(id)) return
-  const here = [...camps.filter((c) => s.camps[c.id]), door].some((c) => isNear(p, c, 4))
+  // Once the Mother has fallen, the way home is open from anywhere.
+  const here = (s.ended && k === -1) || [...camps.filter((c) => s.camps[c.id]), door].some((c) => isNear(p, c, 4))
   const goal = k === -1 ? door : s.camps[k] && camps[k]
   if (!here || !goal) return
   Object.assign(p, { x: goal.x + (id ? 1.7 : -1.7), z: goal.z + 1.4, y: 0, vy: 0, speed: 0, vx: 0, vz: 0, dash: 0, hustle: 0, ride: false, glide: false })
