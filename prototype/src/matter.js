@@ -85,7 +85,8 @@ const world = `
 export function clothe(material, o = {}) {
   const kind = o.kind || 'solid',
     x = o.extra || {}
-  material.customProgramCacheKey = () => JSON.stringify([kind, o.sway, o.veil, o.gloss, o.key])
+  material.customProgramCacheKey = () => JSON.stringify([kind, o.sway, o.veil, o.gloss, o.key, o.clean])
+  if (o.clean) material.defines = { ...material.defines, CLEAN: 1 }
   material.onBeforeCompile = (s) => {
     s.uniforms.crown = crown
     Object.assign(s.uniforms, x.uniforms)
@@ -159,7 +160,7 @@ export function clothe(material, o = {}) {
       ${
         kind === 'leaf'
           ? `float through=pow(clamp(dot(-V,L)*.5+.5,0.,1.),2.2)*(.35+.65*clamp(dot(-N,L),0.,1.));
-      outgoingLight+=diffuseColor.rgb*air[1].rgb*shade*through*${(o.through ?? 0.62).toFixed(2)};
+      outgoingLight+=diffuseColor.rgb*air[1].rgb*shade*through*${((o.through ?? 0.62) * 0.4).toFixed(3)};
       outgoingLight+=sky*rim*.045;`
           : `outgoingLight+=sky*rim*(diffuseColor.rgb*.5+.03)*${(o.rim ?? 0.35).toFixed(2)};`
       }
@@ -173,6 +174,7 @@ export function clothe(material, o = {}) {
       float film=air[4].w*smoothstep(.2,.95,N.y);
       outgoingLight=mix(outgoingLight,outgoingLight*.62+sky*(.05+rim*.5),film*.8);
       ${x.light || ''}
+      if(any(isnan(outgoingLight))||any(isinf(outgoingLight)))outgoingLight=diffuseColor.rgb*.2;
      }
      #include <opaque_fragment>`,
         )

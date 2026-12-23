@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { outdoors } from './surfaces.js'
 
 // Static scenery shares vertex colours and one geometry per patch of the garden.
 const shapes = new Map()
@@ -13,7 +14,7 @@ const transform = new T.Matrix4(),
   point = new T.Vector3()
 const q = new T.Quaternion(),
   up = vec(0, 1, 0)
-const mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+const mat = outdoors('prop')
 export class Model {
   constructor() {
     this.xyz = []

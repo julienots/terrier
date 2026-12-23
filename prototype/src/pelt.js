@@ -26,6 +26,7 @@ export function pelt(name, o = {}) {
   const material = clothe(new T.MeshLambertMaterial(), {
     key: 'pelt' + (o.shine || ''),
     rim: 0.55,
+    clean: true,
     gloss: o.shine || 0,
     sharp: o.sharp,
     extra: {

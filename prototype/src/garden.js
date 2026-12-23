@@ -1,22 +1,14 @@
 import { pond } from './pond.js'
-import { daisy, mushroom, underbrush } from './botany.js'
-import { finish, outdoors, common } from './surfaces.js'
+import { daisy, mushroom } from './botany.js'
+import { path } from './cover.js'
+import { outdoors } from './surfaces.js'
 import * as T from 'three'
 import { Model, TAU, attach, button } from './models.js'
 import {
   home,
   height,
-  packet,
-  nest,
-  shore,
-  clip,
-  trees,
   sites,
   rng,
-  lake,
-  dist,
-  worldRadius,
-  outposts,
   nearest,
 } from './world.js'
 const random = rng(731)
@@ -279,127 +271,7 @@ function landmark(m, id) {
   }
 }
 
-function path(x, z) {
-  const d = Math.hypot(x, z)
-  const trail = Math.min(Math.abs(x), Math.abs(z), Math.abs(d - 76))
-  return Math.min(
-    d > 54 ? trail : 100,
-    Math.abs(x + 2 - 2.27 * sin(z * 0.22)),
-    Math.abs(z - 4.1 - 1.6 * sin(x * 0.21)),
-    Math.abs(x - 0.84 * z),
-  )
-}
-function vegetation(scene, low) {
-  // Clip close foreground plants along the line of sight to the player.
-  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
-  const focusDepth = { value: 6 }
-  const footprints = { value: new T.Vector4(500, 500, 500, 500) }
-  function plantMesh(model, shadows) {
-    const patch = model.mesh(shadows)
-    const pos = patch.geometry.attributes.position
-    const sway = new Float32Array(pos.count)
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i) - height(pos.getX(i), pos.getZ(i))
-      sway[i] = Math.max(0, Math.min(y, 6))
-    }
-    patch.geometry.setAttribute('sway', new T.BufferAttribute(sway, 1))
-    patch.material = material
-    return patch
-  }
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uDepth = focusDepth
-    shader.uniforms.wind = common.forestTime
-    shader.uniforms.foxFeet = footprints
-    shader.vertexShader =
-      'uniform float wind; uniform vec4 foxFeet; attribute float sway; varying vec3 vGarden;\n' +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-      float gust=.65+.35*sin(.54*wind-position.z*.09+position.x*.17);
-      float wave=sin(position.x*.56+wind*1.72+position.z*.24)+.42*cos(wind*3.17-position.x*.7);
-      vec2 da=position.xz-foxFeet.xy,db=position.xz-foxFeet.zw;
-      vec2 push=dot(da,da)<dot(db,db)?da:db;
-      float lean=1.-smoothstep(.2,1.34,length(push));
-      float flexibility=min(1.,sway*1.6);
-      transformed.xz+=vec2(.094,.046)*wave*sway*gust;
-      transformed.xz+=push*(.75*lean*flexibility);
-      transformed.y-=lean*.23*flexibility;
-      #include <project_vertex>
-      vGarden=mvPosition.xyz;`,
-      )
-    shader.fragmentShader =
-      'uniform float uDepth; varying vec3 vGarden;\n' +
-      shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        `
-      #include <clipping_planes_fragment>
-      float depth = -vGarden.z;
-      float radius = min(3.0, 1.5 + 0.36 * (uDepth - depth));
-      if(depth<1.6 || (depth<uDepth-0.45 && length(vGarden.xy)<radius)) discard;`,
-      )
-  }
-  finish(material, 'plant')
-  const patches = []
-  const tips = [0xc0cf31, 0x92be40, 0xc1ca59, 0x7bb23a, 0x9aca44]
-  const span = Math.ceil(worldRadius / 15)
-  for (let u = -span; u < span; u++)
-    for (let v = -span; v < span; v++) {
-      const radial = Math.hypot((u + 0.5) * 15, (v + 0.5) * 15)
-      if (radial > worldRadius + 11) continue
-      const m = new Model()
-      for (let i = 0; i < (radial > 54 ? 108 : 186); i++) {
-        const x = (u + random()) * 15,
-          z = (v + random()) * 15,
-          y = height(x, z)
-        if (Math.hypot(x, z) < 4.2 || lake(x, z) < 7.5) continue
-        const edge = path(x, z) > 1.77
-        const clear =
-          !edge ||
-          outposts.some((pt) => dist(pt, { x, z }) < 6) ||
-          dist({ x, z }, nest) < 9 ||
-          dist({ x, z }, shore) < 7 ||
-          dist({ x, z }, packet) < 5 ||
-          dist({ x, z }, home) < 17 ||
-          sites.some((s) => dist(s, { x, z }) < 3.6)
-        if (i < 14 && !clear) {
-          if (i < 2) daisy(m, x, y, z, 1.3 + random() * 3.4)
-          else if (i < 4) mushroom(m, x, y, z, random() * 2 + 0.66)
-          else
-            m.ball(
-              x,
-              y - 0.18,
-              z,
-              0.6 + random(),
-              0.4 + random(),
-              0.8,
-              [0x658237, 0x82826a, 0x8c9343][i % 3],
-              0.1,
-              6,
-            )
-        }
-        if (!edge && random() < 0.58) continue
-        const size = clear ? 0.29 : random() < 0.12 ? 3.82 : 1.19
-        for (let j = 0; j < 5; j++) {
-          const angle = random() * TAU,
-            r = (0.36 + random()) * size,
-            h = r * 0.71
-          const sx = sin(angle),
-            sz = cos(angle),
-            w = r * 0.048
-          const a = [x + w * sz, y - 0.062, z - w * sx],
-            b = [x - w * sz, y - 0.062, z + w * sx]
-          const c = [x - w * sz + r * 0.13 * sx, y + h * 0.7, z + w * sx + r * 0.13 * sz],
-            d = [x + w * sz + r * 0.13 * sx, y + h * 0.7, z - w * sx + r * 0.13 * sz]
-          const tip = [x + sx * r * 0.56, y + h, z + sz * r * 0.56]
-          m.tri(a, b, c, 0x49721f, 0x709a28)
-          m.tri(a, c, d, 0x577d27, 0x739c28)
-          m.tri(d, c, tip, 0x739c28, tips[j])
-        }
-      }
-      const patch = plantMesh(m, false)
-      scene.add(patch)
-      patches.push({ patch, x: u * 15 + 7.5, z: v * 15 + 7.5 })
-    }
+function decor(scene) {
   const m = new Model()
   for (const [x, z, h] of [
     [-8, 3, 2.25],
@@ -437,143 +309,12 @@ function vegetation(scene, low) {
   shovel.ball(10.36, 2, -14, 2.6, 4, 0.411, 0x686b58, -0.38, 14)
   shovel.ring(17.39, 19.5, -14, 1.49, 0.33, 0x975528)
   scene.add(shovel.mesh())
-  // Split dense patches around the house for frustum culling on small GPUs.
-  const beds = new Map()
-  underbrush((x, z) => {
-    const u = Math.floor(x / 7),
-      v = Math.floor(z / 7),
-      key = u + ',' + v
-    if (!beds.has(key)) beds.set(key, { x: u * 7 + 3.5, z: v * 7 + 3.5, model: new Model() })
-    return beds.get(key).model
-  }, path)
-  const shrubs = []
-  for (const { model, x, z } of beds.values()) {
-    const patch = plantMesh(model, false)
-    scene.add(patch)
-    shrubs.push({ patch, x, z })
-  }
-  const plants = plantMesh(m, true)
+  const plants = m.mesh()
+  plants.material = outdoors('plant')
   scene.add(plants)
-  return (g, p, depth) => {
-    const [a, b] = g.players
-    footprints.value.set(a.y < 0.7 ? a.x : 500, a.z, g.duo && b.y < 0.7 ? b.x : 500, b.z)
-    focusDepth.value = depth
-    for (const bed of shrubs) bed.patch.visible = dist(bed, p) < (low ? 18 : 28)
-    for (const t of patches) t.patch.visible = dist(t, p) < (low ? 24 : 42)
-  }
 }
-export function garden(scene, low) {
-  const ground = new T.PlaneGeometry(224, 224, low ? 210 : 270, low ? 210 : 270)
-  ground.rotateX(-Math.PI / 2)
-  const pos = ground.getAttribute('position'),
-    colors = []
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i),
-      z = pos.getZ(i),
-      h = height(x, z),
-      d = Math.hypot(x, z)
-    pos.setY(i, h)
-    const light = 0.84 + 0.17 * sin(x * 0.43 + z * 0.13) * cos(z * 0.51) + 0.21 * random()
-    const track = Math.max(0, Math.min(1, 1.42 - path(x, z) * 1.13 + random() * 0.44))
-
-    const base = Math.max(0, Math.min(1, (Math.hypot(x + 3, z) - 2.4) / 2.8))
-    const shade = Math.min(
-      ...[
-        [4, 6],
-        [5.3, 5],
-        [-8, 3],
-        [-7.3, 4],
-      ].map(([u, v]) => Math.min(1, Math.hypot(x - u, z - v) / 1.88)),
-    )
-    colors.push(
-      light * (0.35 + 0.65 * base) * (0.4 + 0.6 * shade),
-      1 - Math.max(track, Math.max(0, 1.3 - d / 5)),
-      T.MathUtils.smoothstep(z, 26, 38),
-    )
-  }
-  ground.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  ground.computeVertexNormals()
-  const mesh = new T.Mesh(ground, outdoors('earth'))
-  mesh.receiveShadow = true
-  scene.add(mesh)
+export function garden(scene) {
   const updatePond = pond(scene)
-  const grove = [],
-    trunkMat = outdoors('wood')
-  const finishBark = trunkMat.onBeforeCompile
-  trunkMat.customProgramCacheKey = () => 'outdoor-grove'
-  trunkMat.onBeforeCompile = (shader, renderer) => {
-    finishBark.call(trunkMat, shader, renderer)
-    shader.vertexShader =
-      'uniform float forestTime;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-      #include <begin_vertex>
-      float rustle=forestTime*1.57+position.x*.17+position.z*.11;
-      transformed.xz+=smoothstep(5.,16.,position.y)*vec2(.34*sin(rustle)+.13*sin(1.7*rustle),.19*cos(rustle));
-    `,
-      )
-  }
-  const groveRandom = rng(14)
-  for (const { x, z, r } of trees) {
-    const canopy = dist({ x, z }, clip) < 15 ? 7 : 0
-    const trunks = new Model()
-    const y = height(x, z)
-    trunks.post(x, y - 2, z, r * 1.2, r * 0.66, 34, 0x653c27)
-    const outer = Math.hypot(x, z) > 65
-    for (let i = 0; i < 5; i++) {
-      const a = (i * TAU) / 5
-      trunks.rod(
-        [x + r * sin(a) * 0.73, y + 3, z + r * cos(a) * 0.73],
-        [x + r * 1.62 * sin(a), y - 0.32, z + r * 1.62 * cos(a)],
-        r * 0.32,
-        r * 0.21,
-        0x684029,
-      )
-      // Forks and layers of leaf clusters break up the skyline at walking height.
-      const fork = [x + sin(a) * r * 1.9, y + canopy + 7 + groveRandom() * 4, z + cos(a) * r * 1.9]
-      trunks.rod([x, y + 3.5, z], fork, r * 0.44, r * 0.18, 0x71442d, 8)
-      for (let j = 0; j < (outer ? 1 : 3); j++) {
-        const turn = a + (j - 1) * 0.86
-        const reach = 2 + groveRandom() * 4.1
-        const end = [
-          fork[0] + sin(turn) * reach,
-          fork[1] - 1 + groveRandom() * 4,
-          fork[2] + cos(turn) * reach,
-        ]
-        trunks.rod(fork, end, r * 0.16, 0.059, 0x57422c, 5)
-        for (let l = 0; l < (outer ? 2 : 4); l++) {
-          const [sx, sy, sz] = end
-          trunks.ball(
-            sx + groveRandom() * 3 - 1.5,
-            sy + groveRandom() * 2 - 1,
-            sz + groveRandom() * 3 - 1.5,
-            1.9,
-            0.55 + groveRandom() * 0.44,
-            2.1,
-            [0x485c1a, 0x374b26, 0x829e3d, 0x526925][l],
-            groveRandom() * 0.65 - 0.325,
-            5,
-          )
-        }
-      }
-      trunks.ball(
-        x + sin(a) * 4,
-        y + canopy + 12 + random() * 7,
-        z + cos(a) * 4,
-        5,
-        3.4,
-        5,
-        i % 2 ? 0x486635 : 0x718433,
-        0,
-        7,
-      )
-    }
-    const trunk = trunks.mesh()
-    trunk.material = trunkMat
-    scene.add(trunk)
-    grove.push({ x, z, trunk })
-  }
   for (const { x, z, id } of sites) {
     const m = new Model()
     landmark(m, id)
@@ -583,11 +324,11 @@ export function garden(scene, low) {
     if (id === 1) prop.name = 'carrot'
     if (id === 2) prop.name = 'saucer'
   }
-  const setPlants = vegetation(scene, low)
+  decor(scene)
   const setHome = stump(scene)
   // Flecks of fallen leaves and grit mark the quieter paths around home.
   const litter = new Model()
-  for (let i = 0; i < 2100; i++) {
+  for (let i = 0; i < 700; i++) {
     const x = random() * 40 - 20,
       z = random() * 40 - 20,
       y = height(x, z) + 0.023
@@ -601,10 +342,8 @@ export function garden(scene, low) {
     )
   }
   scene.add(litter.mesh(false))
-  return (g, t, p, depth) => {
-    setPlants(g, p, depth)
+  return (g, t, p) => {
     updatePond(g, t, p)
     setHome(g, t)
-    for (const tree of grove) tree.trunk.visible = dist(p, tree) < (low ? 37 : 61)
   }
 }

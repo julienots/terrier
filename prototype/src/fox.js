@@ -21,6 +21,7 @@ function eye(gray) {
       {},
       {
         key: 'eye' + gray,
+        clean: true,
         gloss: 1.6,
         sharp: 90,
         rim: 0.2,
@@ -44,7 +45,7 @@ function eye(gray) {
   )
   ball.scale.set(1, 1.0, 0.8)
   const skin = new T.MeshLambertMaterial({ color: gray ? 0x5b6b80 : 0xa84312 })
-  const lid = new T.Mesh(new T.SphereGeometry(0.079, 18, 9, 0, TAU, 0, PI * 0.5), clothe(skin, {}))
+  const lid = new T.Mesh(new T.SphereGeometry(0.079, 18, 9, 0, TAU, 0, PI * 0.5), clothe(skin, { clean: true }))
   lid.scale.set(1, 1.0, 0.84)
   g.add(ball, lid)
   g.userData.lid = lid
@@ -102,7 +103,7 @@ function cloak(rig) {
   g.setIndex(idx)
   return new T.SkinnedMesh(
     g,
-    lambert({ map: texture('leaf', true, false), alphaTest: 0.5, side: T.DoubleSide, color: 0xffffff }, { kind: 'leaf', key: 'cloak', extra: { color: 'diffuseColor.rgb*=vec3(2.,2.3,1.5);' } }),
+    lambert({ map: texture('leaf', true, false), alphaTest: 0.5, side: T.DoubleSide, color: 0xffffff }, { kind: 'leaf', key: 'cloak', clean: true, extra: { color: 'diffuseColor.rgb*=vec3(2.,2.3,1.5);' } }),
   )
 }
 // The bright arc left by the needle.
@@ -162,6 +163,12 @@ export function fox(gray) {
   // The first layer alone draws the shadow.
   body.castShadow = true
   body.receiveShadow = true
+  let coat = 1
+  body.onBeforeShadow = () => {
+    coat = fur.geometry.instanceCount
+    fur.geometry.instanceCount = 1
+  }
+  body.onAfterShadow = () => (fur.geometry.instanceCount = coat)
   const gearGeo = beast(gray ? 'gearBrume' : 'gearSureau')
   const gear = new T.SkinnedMesh(
     gearGeo,
@@ -169,6 +176,7 @@ export function fox(gray) {
       {},
       {
         key: 'gear',
+        clean: true,
         rim: 0.12,
         extra: {
           vertexHead: 'attribute vec4 coat;varying vec4 vCoat;\n',

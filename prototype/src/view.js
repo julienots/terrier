@@ -1,26 +1,43 @@
+import * as T from 'three'
+import { setAir } from './air.js'
+import { ready, progress } from './assets.js'
+import { outdoors } from './surfaces.js'
+import { makeGround, field } from './ground.js'
+import { makeGrass } from './grass.js'
+import { makeTrees } from './trees.js'
+import { makeWater, wakes } from './water.js'
+import { makeSky } from './sky.js'
+import { makePost } from './post.js'
+import { makeScenery, launcherMaterial } from './scenery.js'
+import { makeSagaView } from './sagaview.js'
+import { makeFx } from './fx.js'
+import { fox } from './fox.js'
+import { mount, saddle } from './creatures.js'
 import { outerGarden } from './landscape.js'
 import { wildlife } from './life.js'
-import { fox } from './fox.js'
-import { common } from './surfaces.js'
-import { lens } from './lens.js'
 import { adventure } from './adventure.js'
-import * as T from 'three'
 import { garden } from './garden.js'
-import { vec, attach, button, resource, critter, poseCritter } from './models.js'
+import { vec, attach, button, resource } from './models.js'
+import { cover, make } from './cover.js'
+import { lands, landWeights } from './lands.js'
 import {
-  rng,
   loot,
+  forage,
   sites,
   nearest,
   outposts,
   dist,
   height,
   floor,
+  soak,
+  lake,
   available,
   solids,
+  obstacles,
   landmarks,
   clamp,
 } from './world.js'
+const { sin, cos, PI, max, min, hypot, exp, abs } = Math
 function glowTexture() {
   const el = document.createElement('canvas')
   el.width = el.height = 64
@@ -38,259 +55,385 @@ function glowTexture() {
   c.fillRect(0, 0, 64, 64)
   return new T.CanvasTexture(el)
 }
-const blend = (a, b, t) => new T.Color(a).lerp(new T.Color(b), t)
+// Lift and gain of each land, on top of the hour of the day.
+const grades = [
+  [[0.012, 0.006, -0.006], [1.05, 1.01, 0.92], 1.12],
+  [[0.014, 0.002, -0.002], [1.06, 0.99, 0.92], 1.12],
+  [[-0.004, 0.006, 0.012], [0.96, 1.01, 1.04], 1.08],
+  [[0.01, 0.006, 0.0], [1.03, 1.0, 0.95], 1.0],
+  [[0.0, 0.004, 0.012], [0.98, 1.0, 1.04], 1.0],
+  [[0.002, 0.006, 0.02], [0.92, 1.0, 1.1], 1.14],
+  [[0.016, 0.008, 0.0], [1.06, 1.01, 0.93], 1.08],
+  [[0.012, 0.004, 0.008], [1.04, 1.0, 0.97], 1.14],
+]
 export function makeView(canvas) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })
   const gl = renderer.getContext(),
     info = gl.getExtension('WEBGL_debug_renderer_info')
-  const low = !!(info && /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
+  const soft = !!(info && /swiftshader|llvmpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
+  const low = soft || matchMedia('(pointer:coarse)').matches
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(54, 1, 0.08, 92),
+    camera = new T.PerspectiveCamera(54, 1, 0.12, 900),
     map = glowTexture()
-  const sun = new T.DirectionalLight(0xffdf96, 2.34),
-    sky = new T.HemisphereLight(0xfff8de, 0xffd0ac, 1.66)
-  scene.add(sky, sun, sun.target)
-  let quality = low || matchMedia('(pointer:coarse)').matches ? 1 : 2
+  renderer.info.autoReset = true
+  renderer.toneMapping = T.NoToneMapping
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  let quality = soft ? 0 : low ? 1 : 2
   try {
     const saved = localStorage.getItem('terrier.graphics')
     if (['0', '1', '2'].includes(saved)) quality = Number(saved)
   } catch {}
-  const shoot = lens(renderer, scene, camera)
-  renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
+  const sky = makeSky(scene)
+  const sun = sky.light
   sun.castShadow = true
-  sun.shadow.mapSize.setScalar(low ? 768 : 1536)
-  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 65 })
-  sun.shadow.normalBias = 0.017
-  sun.shadow.bias = -0.00038
-  scene.fog = new T.FogExp2(0xffedb5, 0.026)
-  const dome = new T.Mesh(
-    new T.SphereGeometry(76, 20, 16),
-    new T.ShaderMaterial({
-      uniforms: { top: { value: new T.Color() }, sunset: { value: new T.Color() } },
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader:
-        'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 v;uniform vec3 top;uniform vec3 sunset;
-  void main(){ vec3 d=normalize(v);float p=max(0.,dot(d,normalize(vec3(.88,1.,-.73))));
-  gl_FragColor=vec4(mix(sunset,top,smoothstep(.04,.77,d.y))+vec3(1.,.77,.5)*pow(p,60.),1.);
-  #include <colorspace_fragment>
-  }`,
-    }),
-  )
-  scene.add(dome)
-  function setQuality(index) {
-    quality = index
-    try {
-      localStorage.setItem('terrier.graphics', String(index))
-    } catch {}
-    resize()
-  }
-  function resize() {
-    renderer.shadowMap.enabled = sun.castShadow = quality > 0
-    const w = innerWidth,
-      h = innerHeight
-    renderer.setPixelRatio(
-      Math.min(
-        [1, 1.3, 1.75][quality],
-        devicePixelRatio,
-        Math.sqrt([410000, low ? 650000 : 1100000, 2150000][quality] / (w * h)),
-      ),
-    )
-    renderer.setSize(w, h, false)
-    camera.aspect = w / h
-    camera.fov = w < h ? 63 : 49
-    camera.updateProjectionMatrix()
-  }
-  resize()
-  window.addEventListener('resize', resize)
-  const updateGarden = garden(scene, low),
-    house = scene.getObjectByName('stump'),
-    obstacles = ['thimble', 'carrot', 'saucer'].map((name) => scene.getObjectByName(name))
-  const avatars = [attach(scene, fox(false)), attach(scene, fox(true))]
-  const shadowMat = new T.MeshBasicMaterial({
-    transparent: true,
-    map,
-    color: 0x241409,
-    opacity: 0.73,
-    depthWrite: false,
-  })
-  function shadow(r) {
-    const disc = new T.Mesh(new T.PlaneGeometry(r, r), shadowMat)
-    disc.rotation.x = -Math.PI * 0.5
-    scene.add(disc)
-    return disc
-  }
-  const characterShadows = [shadow(3.47), shadow(3.47)],
-    disk = attach(scene, button())
-  const items = {
-    humus: resource('humus'),
-    wood: resource('wood'),
-    fiber: resource('fiber'),
-    grain: resource('grain'),
-  }
-  const distant = {
-    humus: items.humus,
-    wood: resource('wood', true),
-    grain: resource('grain', true),
-    fiber: items.fiber,
-  }
-  const sparkle = new T.SpriteMaterial({
-    map,
-    transparent: true,
-    color: 0xffe379,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-  })
-  const glow = (group, x, y, z, size) => {
-    const s = attach(group, new T.Sprite(sparkle), x, y, z)
+  sun.shadow.bias = -0.0006
+  sun.shadow.normalBias = 0.035
+  Object.assign(sun.shadow.camera, { near: 1, far: 150 })
+  const halos = new Map()
+  const glow = (group, x, y, z, size, colour = 0xffd070) => {
+    if (!halos.has(colour)) halos.set(colour, new T.SpriteMaterial({ map, color: colour, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.6 }))
+    const s = attach(group, new T.Sprite(halos.get(colour)), x, y, z)
     s.scale.setScalar(size)
+    s.renderOrder = 6
     return s
   }
-  const updateOutposts = outerGarden(scene, glow),
-    updateWildlife = wildlife(scene, glow)
-  const updateQuest = adventure(scene, avatars, glow, shadow)
-  const halos = [
+  const post = makePost(renderer, scene, camera),
+    ground = makeGround(scene, low),
+    grass = makeGrass(scene),
+    trees = makeTrees(scene, low),
+    water = makeWater(scene),
+    fx = makeFx(scene, low)
+  let trauma = 0
+  const shake = (v) => (trauma = min(1, trauma + v))
+  const scenery = makeScenery(scene, glow, low),
+    saga = makeSagaView(scene, fx, shake)
+  saga.setFlowerMaterial(launcherMaterial())
+
+  /* ---- the first clearing, kept in one group that sleeps when it is far ---- */
+  const clearing = new T.Group()
+  scene.add(clearing)
+  const updateGarden = garden(clearing),
+    house = clearing.getObjectByName('stump'),
+    screens = ['thimble', 'carrot', 'saucer'].map((name) => clearing.getObjectByName(name))
+  const updateOutposts = outerGarden(clearing, glow),
+    updateWildlife = wildlife(clearing, glow)
+  const avatars = [fox(false), fox(true)],
+    rides = [mount(0xffffff), mount(0xb8a8ff)]
+  avatars.forEach((a) => scene.add(a, a.userData.arc))
+  rides.forEach((r) => scene.add(r.root))
+  const shadowMat = new T.MeshBasicMaterial({ transparent: true, map, color: 0x120a05, opacity: 0.6, depthWrite: false })
+  function shadow(r) {
+    const disc = new T.Mesh(new T.PlaneGeometry(r, r), shadowMat)
+    disc.rotation.x = -PI * 0.5
+    clearing.add(disc)
+    return disc
+  }
+  const disk = attach(clearing, button())
+  const updateQuest = adventure(clearing, avatars, glow, shadow)
+  const windows = [
     [-4.25, 1.97, 3.8],
     [-1.75, 1.97, 3.8],
     [-3, 4.71, 3.24],
     [-1.04, 2.17, 2.84],
     [-4.85, 2.6, 2.84],
-  ].map((p) => glow(scene, ...p, 1.24))
-  const lamp = attach(scene, new T.PointLight(0xffbf6a, 0, 4))
-  const porch = attach(scene, new T.PointLight(0xff9827, 6, 9), -3, 2.65, 4.25)
-  const resources = loot.map(({ x, z, type }) => {
-    const m = attach(scene, items[type].clone(), x, height(x, z) + 0.027, z)
-    glow(m, 0, 1, 0, 0.31)
-    const pad = attach(m, new T.Mesh(new T.PlaneGeometry(2.43, 1.73), shadowMat), 0, 0.017, 0)
-    pad.rotation.x = -Math.PI * 0.5
-    return m
-  })
+  ].map((p) => glow(clearing, ...p, 1.24))
+  const lamp = attach(scene, new T.PointLight(0xffbf6a, 0, 9, 1.4))
+  /* ---- things to gather ---- */
+  const painted = outdoors('prop')
+  const piles = Object.fromEntries(
+    ['humus', 'wood', 'fiber', 'grain'].map((type) => {
+      const m = new T.InstancedMesh(resource(type, low).geometry, painted, 48)
+      m.frustumCulled = false
+      m.castShadow = m.receiveShadow = true
+      scene.add(m)
+      return [type, m]
+    }),
+  )
+  const glints = Array.from({ length: 14 }, () => glow(scene, 0, 0, 0, 0.5, 0xffe9a0))
   const gems = sites.map(({ x, z, color }) => {
-    const g = attach(scene, new T.Group(), x, height(x, z) + 1.55, z)
+    const g = attach(clearing, new T.Group(), x, height(x, z) + 1.55, z)
     glow(g, 0, 0, 0, 1.83)
-    g.add(new T.Mesh(new T.OctahedronGeometry(0.265), new T.MeshBasicMaterial({ color })))
-    g.add(
-      new T.Mesh(new T.TorusGeometry(0.44, 0.033, 6, 25), new T.MeshBasicMaterial({ color: 0xffea99 })),
-    )
+    g.add(new T.Mesh(new T.OctahedronGeometry(0.265), new T.MeshBasicMaterial({ color, fog: false })))
+    g.add(new T.Mesh(new T.TorusGeometry(0.44, 0.033, 6, 25), new T.MeshBasicMaterial({ color: 0xffea99, fog: false })))
     return g
   })
-  const mobs = [critter(false), critter(true)]
-  const enemies = Array.from({ length: 19 }, () => {
-    const base = attach(scene, new T.Group())
-    base.add(...mobs.map((o) => o.clone()))
-    const bar = attach(base, new T.Sprite(new T.SpriteMaterial({ color: 0xff644d })), 0, 1.74, 0)
-    return { base, bar }
-  })
-  const missiles = Array.from({ length: 6 }, () => glow(scene, 0, 0, 0, 0.61))
-  const seeds = [],
-    random = rng(3005)
-  for (let i = 0; i < 4400; i++) seeds.push(random() * 200 - 100, random() * 13, random() * 200 - 100)
-  const geom = new T.BufferGeometry()
-  geom.setAttribute('position', new T.Float32BufferAttribute(seeds, 3))
-  const pollen = attach(
-    scene,
-    new T.Points(
-      geom,
-      new T.PointsMaterial({
-        map,
-        size: 0.22,
-        color: 0xffea87,
-        transparent: true,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
-      }),
-    ),
-  )
-  let lift = 0,
+  const missiles = Array.from({ length: 6 }, () => glow(scene, 0, 0, 0, 0.61, 0xffb850))
+
+  /* ---- picture size ---- */
+  let scale = 1,
+    slow = 0,
+    quick = 0,
+    frame = 16
+  const size = [0, 0]
+  function resize() {
+    const w = innerWidth,
+      h = innerHeight,
+      budget = [soft ? 330000 : 520000, 950000, 2300000][quality] * scale * scale
+    const ratio = min([1.2, 1.6, 2][quality], devicePixelRatio, Math.sqrt(budget / (w * h)))
+    renderer.setPixelRatio(ratio)
+    renderer.setSize(w, h, false)
+    size[0] = Math.floor(w * ratio)
+    size[1] = Math.floor(h * ratio)
+    post.resize(size[0], size[1], quality)
+    camera.aspect = w / h
+    camera.fov = w < h ? 62 : 48
+    camera.updateProjectionMatrix()
+    fx.resize(size[1], camera.fov)
+  }
+  function setQuality(index) {
+    quality = index
+    scale = 1
+    try {
+      localStorage.setItem('terrier.graphics', String(index))
+    } catch {}
+    dress()
+    resize()
+  }
+  let half = 26
+  function dress() {
+    const wide = [1024, 1536, 2048][quality]
+    half = [17, 22, 28][quality]
+    if (sun.shadow.mapSize.x !== wide) {
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+      sun.shadow.mapSize.setScalar(wide)
+    }
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half })
+    sun.shadow.camera.updateProjectionMatrix()
+    avatars.forEach((a) => a.userData.setDetail([8, 11, 16][quality]))
+  }
+  dress()
+  resize()
+  addEventListener('resize', resize)
+  // Hold the frame rate: give up a few pixels before giving up smooth motion.
+  function pace(dt) {
+    if (soft || dt <= 0 || dt > 0.2) return
+    frame += (dt * 1000 - frame) * 0.04
+    slow = frame > 20.5 ? slow + dt : 0
+    quick = frame < 17.4 ? quick + dt : 0
+    if (slow > 1.6 && scale > 0.62) {
+      scale = max(0.62, scale - 0.1)
+      slow = 0
+      resize()
+    } else if (quick > 9 && scale < 1) {
+      scale = min(1, scale + 0.05)
+      quick = 0
+      resize()
+    }
+  }
+
+  let clock = 0,
+    lift = 0,
     flight = 0,
     combat = 0,
     overhead = 0,
-    clearing = 0,
-    night = 0,
-    clock = 0
-  function render(g, id, yaw, pitch, dt, zoom = 0) {
-    clock += dt
-    const player = g.players[id],
-      level = floor(player.x, player.z)
-    const nightTarget = g.time >= 720 ? 1 : clamp((g.time - 600) / 120, 0, 1) * 0.92
-    night += Math.min(dt * 2.8, 1) * (nightTarget - night)
-    common.forestTime.value = clock
-    common.darkness.value = night
-    const tone = blend(0xc5cba7, 0x0d2752, night)
-    scene.fog.color.copy(tone)
-    dome.material.uniforms.top.value.copy(blend(0x76c7df, 0x060b30, night))
-    dome.material.uniforms.sunset.value.copy(tone)
-    sky.color.copy(blend(0xe0f3ff, 0x95bafa, night))
-    sky.groundColor.copy(blend(0xf3c798, 0x916a99, night))
-    sky.intensity = 1.25 - night * 0.37
-    sun.color.copy(blend(0xffdfa0, 0x72a0ff, night))
-    sun.intensity = 3.5 - night * 1.94
-    sun.target.position.set(player.x, level, player.z)
-    sun.position.copy(sun.target.position).add(vec(16.72, 19, -13.87))
-    porch.intensity = 8 + night * 32
-    lamp.position.set(player.x + 0.74, level + player.y + 1.94, player.z + 1.23)
-    lamp.intensity = 0.33 + night * (2.5 + 0.15 * Math.sin(clock * 6))
-    lamp.distance = 5.1
-    sparkle.opacity = 0.49 + night * 0.33 + 0.085 * Math.sin(clock * 4)
-    halos.forEach((s) => s.scale.setScalar(0.9 + night * 1.41))
-    pollen.position.set(
-      Math.sin(clock * 0.31) * 1.6,
-      Math.cos(clock * 0.8) * 0.54,
-      Math.cos(clock * 0.24) * 1.5,
-    )
-    pollen.material.size = 0.12 + 0.23 * night
-    resources.forEach((m, i) => {
-      const d = dist(player, loot[i])
-      m.visible = available(g, loot[i]) && d < 22
-      if (!m.visible) return
-      m.castShadow = d < 10
-      m.geometry = (d > 9 ? distant : items)[loot[i].type].geometry
-      m.children[0].position.y = 1.09 + 0.13 * Math.cos(i + clock * 3)
+    vista = 0,
+    fast = 0,
+    grounded = 0,
+    dip = 0,
+    hurt = 0,
+    reachNow = 5.6,
+    settled = null,
+    listen = null
+  const eyeAt = vec(0, 0, 0),
+    lead = vec(0, 0, 0),
+    frustum = new T.Frustum(),
+    pv = new T.Matrix4(),
+    look = vec(0, 0, 0),
+    near = [],
+    o3 = new T.Object3D(),
+    w8 = new Float64Array(8),
+    tone = make()
+  const memory = [{}, {}]
+  function surface(x, z) {
+    if (soak(x, z) > 0.05) return 'water'
+    const h = height(x, z)
+    if (floor(x, z) > h + 0.4) return 'wood'
+    const c = cover(x, z, h, 0.2, tone)
+    if (c.d > 0.45) return 'sand'
+    if (c.r > 0.5) return 'stone'
+    if (c.l > 0.45) return 'leaves'
+    return c.dense > 0.5 ? 'grass' : 'soil'
+  }
+  avatars.forEach((a, i) => {
+    a.userData.onStep = (foot, x, z) => {
+      const kind = surface(x, z)
+      const m = memory[i]
+      fx.step(x, z, floor(x, z), kind, 0.5 + (m.speed || 0) * 0.13)
+      listen?.('step', kind, i, m.speed || 0)
+    }
+  })
+  function players(g, id, dt) {
+    avatars.forEach((m, i) => {
+      const p = g.players[i],
+        r = rides[i],
+        o = memory[i]
+      const present = i === 0 || g.duo
+      m.visible = present
+      m.userData.arc.visible = present && m.userData.arc.visible
+      r.root.visible = present && r.root.visible
+      if (!present) return
+      const aboard = g.boat.crew.includes(i),
+        base = aboard ? -0.12 + 0.026 * sin(clock * 2) : floor(p.x, p.z)
+      // Steps and ledges are climbed, not teleported.
+      if (o.y === undefined || abs(base - o.y) > 2.5) o.y = base
+      o.y += (base - o.y) * (1 - exp(-(base > o.y ? 24 : 18) * dt))
+      const ground = p.y > 0.05 ? base : o.y
+      r.root.userData.animate(p, clock, dt)
+      const sway = r.root.userData.sway
+      const seat = p.ride ? saddle - 0.48 + sway.y : 0
+      o.seat = (o.seat || 0) + (seat - (o.seat || 0)) * (p.ride ? 1 - exp(-18 * dt) : 1 - exp(-12 * dt))
+      m.position.set(p.x, ground + o.seat, p.z)
+      m.rotation.x = p.ride ? sway.x * 0.8 : 0
+      m.rotation.z = p.ride ? sway.z * 0.9 : 0
+      let gaze = null
+      const foe = g.enemies.length ? nearest(p, g.enemies) : null
+      if (foe && dist(foe, p) < 13) gaze = { x: foe.x, z: foe.z, y: floor(foe.x, foe.z) }
+      else if (g.saga.fight && dist(g.saga.fight, p) < 30) gaze = g.saga.fight
+      else if (g.boss && dist(g.boss, p) < 20) gaze = g.boss
+      m.userData.animate(p, clock, g.button.held.includes(i), dt, aboard, g.boat.crew[1] === i && g.boat.paddling, gaze)
+      const place = soak(p.x, p.z)
+      // Landings, dodges, falls and cuts leave a mark on the ground and in the lens.
+      if (o.up > 0.3 && p.y <= 0.02) {
+        const hard = min(1, abs(o.vy || 0) / 14)
+        if (place > 0.1) for (let k = 0; k < 4; k++) fx.step(p.x, p.z, ground, 'water', 1.6)
+        else fx.dustRing(p.x, p.z, 0.4, 8 + 8 * hard, surface(p.x, p.z) === 'grass' ? 0x8a9a58 : 0xa08058)
+        if (i === id) dip = 0.12 + 0.3 * hard
+        listen?.('land', surface(p.x, p.z), i, hard)
+      }
+      if (p.dash > (o.dash || 0) + 0.1) {
+        for (let k = 0; k < 3; k++) fx.step(p.x, p.z, ground, surface(p.x, p.z), 1.5)
+        listen?.('dash', '', i, 1)
+      }
+      if (p.hit > (o.hit || 0) + 0.02) listen?.('swing', '', i, p.combo)
+      if (p.hp < (o.hp ?? p.hp) - 0.5) {
+        if (i === id) {
+          hurt = 1
+          shake(0.45)
+        }
+        listen?.('hurt', '', i, 1)
+      }
+      if (p.ride && p.speed > 6 && Math.random() < dt * 16) fx.step(p.x + Math.random() - 0.5, p.z + Math.random() - 0.5, ground, surface(p.x, p.z), 1)
+      if (p.ride !== o.ride && o.ride !== undefined) {
+        fx.dustRing(p.x, p.z, 0.8, 16)
+        listen?.(p.ride ? 'mount' : 'dismount', '', i, 1)
+      }
+      const dewCount = g.saga.dew.length
+      if (i === id) {
+        if (o.dew !== undefined && dewCount > o.dew) {
+          fx.gather(p.x, ground + p.y + 1.6, p.z, () => ({ x: m.position.x, y: m.position.y + 1.1 + p.y, z: m.position.z }), 0xa8e8ff, 16)
+          listen?.('dew', '', i, 1)
+        }
+        o.dew = dewCount
+      }
+      Object.assign(o, { up: p.y, vy: p.vy, dash: p.dash, hit: p.hit, hp: p.hp, ride: p.ride, speed: p.speed })
+      wakes[i].set(p.x, p.z, !p.y && (place > 0.05 || lake(p.x, p.z) < 8) ? 0.25 + min(0.8, p.speed * 0.14) : 0, 0)
     })
+    const [a, b] = g.players
+    setAir(6, a.y < 0.8 ? a.x : 1e4, a.z, g.duo && b.y < 0.8 ? b.x : 1e4, b.z)
+    setAir(10, a.ride ? 2.1 : 1, b.ride ? 2.1 : 1, 0, 0)
+  }
+  function gatherables(g, p) {
+    const n = { humus: 0, wood: 0, fiber: 0, grain: 0 }
+    let k = 0
+    for (const v of forage.near(p.x, p.z, low ? 26 : 34, near)) {
+      if (!available(g, v)) continue
+      const m = piles[v.type],
+        d = dist(v, p),
+        limit = low ? 26 : 34
+      if (n[v.type] >= 48) continue
+      v.y ??= height(v.x, v.z)
+      const s = clamp((limit - d) / 4, 0, 1) * (1.05 + 0.04 * sin(clock * 3 + v.id))
+      o3.position.set(v.x, v.y + 0.02, v.z)
+      o3.rotation.set(0, v.id * 1.7, 0)
+      o3.scale.setScalar(s)
+      o3.updateMatrix()
+      m.setMatrixAt(n[v.type]++, o3.matrix)
+      if (d < 15 && k < glints.length) {
+        glints[k].position.set(v.x, v.y + 0.95 + 0.12 * cos(v.id + clock * 3), v.z)
+        glints[k++].scale.setScalar(0.42 * (0.7 + 0.3 * sin(clock * 4 + v.id)))
+      }
+    }
+    glints.forEach((s, i) => (s.visible = i < k))
+    for (const t in piles) {
+      piles[t].count = n[t]
+      piles[t].visible = n[t] > 0
+      if (n[t]) piles[t].instanceMatrix.needsUpdate = true
+    }
+  }
+  function innerGarden(g, p, night, dt) {
+    clearing.visible = hypot(p.x, p.z) < 190
+    if (!clearing.visible) return
     gems.forEach((m, i) => {
       m.visible = i > 2 && !g.notes.includes(i)
       m.rotation.y = clock * 1.24
-      m.position.y = height(m.position.x, m.position.z) + 1.6 + 0.24 * Math.sin(clock * 2)
+      m.position.y = height(m.position.x, m.position.z) + 1.6 + 0.24 * sin(clock * 2)
     })
     const b = g.button
     disk.visible = !b.home
     disk.position.set(b.x, floor(b.x, b.z) + (b.held.length ? 0.75 : 0.05), b.z)
     disk.rotation.x = b.held.length ? 0.12 : 0.08
-    avatars.forEach((m, i) => {
-      const p = g.players[i],
-        sh = characterShadows[i]
-      sh.visible = m.visible = i === 0 || g.duo
-      if (!m.visible) return
-      const aboard = g.boat.crew.includes(i)
-      const floorY = aboard ? -0.12 + 0.026 * Math.sin(clock * 2) : floor(p.x, p.z)
-      if (aboard) sh.visible = false
-      sh.position.set(p.x, floorY + 0.053, p.z)
-      m.position.set(p.x, floorY, p.z)
-      m.rotation.z = p.down ? 1.39 : 0
-      m.userData.animate(
-        p,
-        clock,
-        b.held.includes(i),
-        dt,
-        aboard,
-        g.boat.crew[1] === i && g.boat.paddling,
-      )
+    windows.forEach((s) => {
+      s.scale.setScalar(0.5 + night * 1.5)
+      s.visible = house.visible && dist(p, solids[0]) < 60
     })
-    enemies.forEach(({ base, bar }, i) => {
-      const e = g.enemies[i]
-      base.visible = !!e
-      if (!e) return
-      base.children[0].visible = !e.spider
-      base.children[1].visible = e.spider
-      const lunge = Math.sin(Math.PI * clamp(1 - ((e.spider ? 1.5 : 2) - e.cool) / 0.31, 0, 1))
-      poseCritter(base.children[e.spider ? 1 : 0], e.spider, clock + i * 0.68, lunge)
-      base.position.set(e.x, floor(e.x, e.z), e.z)
-      base.rotation.y = e.angle
-      base.rotation.x = e.flash ? -0.41 : 0
-      bar.scale.set((e.hp / e.max) * 1.54, 0.122, 1)
-    })
+    updateOutposts(g, p, clock)
+    updateWildlife(g, p, clock, night)
+    updateGarden(g, clock, p)
+  }
+  // The arm of the camera shortens smoothly before a trunk, and grows back slowly.
+  function clearance(p, vector, reach, g, huntSite) {
+    let distance = reach
+    house.visible = true
+    for (const o of obstacles.near(p.x, p.z, reach + 1.5, near)) {
+      if (o === landmarks[huntSite] && g.boss && dist(p, o) < 8) continue
+      const x = o.x - p.x,
+        z = o.z - p.z,
+        proj = x * vector.x + z * vector.z,
+        len = vector.x ** 2 + vector.z ** 2
+      const hit = proj * proj - len * (x * x + z * z - (o.r + (o === solids[0] ? 1.43 : 0.35)) ** 2)
+      if (proj <= 0 || hit < 0) continue
+      const limit = (proj - Math.sqrt(hit)) / len
+      if (o === solids[0] && limit < reach + 1.25) {
+        house.visible = false
+        continue
+      }
+      distance = min(distance, max(0.15, limit))
+    }
+    return distance
+  }
+  const forced = {}
+  function render(g, id, yaw, pitch, dt, zoom = 0) {
+    clock += dt
+    pace(dt)
+    const player = g.players[id],
+      level = floor(player.x, player.z)
+    const first = !settled || hypot(player.x - settled.x, player.z - settled.z) > 40
+    if (first) {
+      // A journey: build everything around the new place before showing it.
+      ground.settle(player.x, player.z)
+      scenery.settle(player)
+      eyeAt.set(player.x, level, player.z)
+      grounded = level
+      reachNow = 5.6
+    }
+    settled = { x: player.x, z: player.z }
+    if (!first) {
+      ground.update(player.x, player.z, quality ? 3 : 2)
+      field.update(player.x, player.z, 2)
+    }
+    const k = (v) => 1 - exp(-v * dt)
+    grounded += (level - grounded) * k(9)
+    const spot = { x: player.x, z: player.z, ground: grounded }
+    const facing = { x: -sin(yaw), z: -cos(yaw) }
+    const hour = sky.update(g, spot, clock, dt, { dir: facing, shadow: half, ...forced }),
+      night = hour.night
+    sun.shadow.normalBias = 0.02 + half * 0.0008
+    players(g, id, dt)
+    gatherables(g, player)
+    innerGarden(g, player, night, dt)
+    updateQuest(g, player, clock, house.visible)
     missiles.forEach((m, i) => {
       const a = g.arrows[i]
       m.visible = !!a
@@ -298,113 +441,205 @@ export function makeView(canvas) {
       const w = a.t / 0.24,
         x = a.x * w + a.tx * (1 - w),
         z = a.z * w + a.tz * (1 - w)
-      m.position.set(x, floor(x, z) + 0.7 + w * (a.high ? 1.1 : 0.26) + 0.56 * Math.sin(w * Math.PI), z)
+      m.position.set(x, floor(x, z) + 0.7 + w * (a.high ? 1.1 : 0.26) + 0.56 * sin(w * PI), z)
+      fx.sparks.add(m.position.x, m.position.y, m.position.z, 0, 0.4, 0, 0.35, 0.12, 0xffa040, { pull: 0 })
     })
-    const alpha = 1 - Math.exp(-7 * Math.max(0, dt))
-    flight += ((player.glide ? 1 : 0) - flight) * alpha
-    combat += ((g.boss ? 1 : 0) - combat) * alpha
+    const place = saga.update(g, player, clock, dt)
+    fx.update(dt, hour.rain)
+    lamp.position.set(player.x + 0.5, level + player.y + 1.9, player.z + 0.9)
+    lamp.intensity = night * (3.4 + 0.2 * sin(clock * 6)) + (g.saga.fight ? 2 : 0)
+
+    /* ---- camera ---- */
+    const fight = g.saga.fight && dist(g.saga.fight, player) < 34 ? g.saga.fight : null
+    flight += ((player.glide ? 1 : 0) - flight) * k(5)
+    combat += ((g.boss ? 1 : fight ? 1.25 : 0) - combat) * k(3)
+    fast += (clamp((player.speed - 6) / 5, 0, 1) - fast) * k(4)
     const suspended = g.boss?.kind === 'weaver' && ['reel', 'web', 'fall'].includes(g.boss.state)
-    overhead +=
-      ((g.boss?.kind === 'hornet' ? g.boss.y * 0.68 : suspended ? g.boss.y : 0) - overhead) * alpha
-    lift += (player.y - lift) * Math.min(1, alpha * 1.9)
-    const fire = nearest(player, outposts)
-    const close = clamp((24 - dist(player, fire)) / 12, 0, 1)
-    const facing = clamp(
-      ((player.x - fire.x) * Math.sin(yaw) + (player.z - fire.z) * Math.cos(yaw)) / 4,
-      0,
-      1,
-    )
-    clearing += (close * facing * (1 - flight) - clearing) * Math.min(1, dt * 3)
-    const panorama = zoom ? 0 : clearing
-    scene.fog.density = 0.026 - 0.007 * panorama
-    const reach = zoom
-      ? zoom
-      : (innerWidth < innerHeight ? 5.65 : 5.38) +
-        0.65 * player.hustle +
-        3 * flight +
-        2.45 * panorama +
-        3.7 * combat +
-        (g.boat.crew.includes(id) ? 2.4 : 0)
-    const target = vec(
-      player.x,
-      level +
-        (zoom
-          ? 1.34 + player.y
-          : 1.52 + 0.41 * panorama + overhead * 0.89 + lift * (0.32 + 0.65 * flight)),
-      player.z,
-    )
-    const inclination = clamp(pitch + (zoom ? 0 : 0.13 * flight + 0.24 * combat), -0.21, 1.15)
-    const vector = vec(
-      Math.sin(yaw) * Math.cos(inclination),
-      Math.sin(inclination),
-      Math.cos(yaw) * Math.cos(inclination),
-    )
-    // Shift the camera and its target together. Include the offset in collision tests.
-    const shoulder = panorama * 0.194
-    vector.x += Math.cos(yaw) * shoulder
-    vector.z -= Math.sin(yaw) * shoulder
-    let distance = reach
-    house.visible = true
-    // Prevent the camera from crossing the stump or a tree.
-    const huntSite = g.boss?.kind === 'hornet' ? 2 : g.boss?.kind === 'weaver' ? 1 : 0
-    for (const o of solids) {
-      if (o === landmarks[huntSite] && g.boss && dist(player, o) < 8) continue
-      if (dist(player, o) > o.r + reach) continue
-      const x = o.x - player.x,
-        z = o.z - player.z
-      const proj = x * vector.x + z * vector.z
-      const len = vector.x ** 2 + vector.z ** 2
-      const hit = proj * proj - len * (x * x + z * z - (o.r + (o === solids[0] ? 1.43 : 0.32)) ** 2)
-      if (proj <= 0 || hit < 0) continue
-      const limit = (proj - Math.sqrt(hit)) / len
-      if (o === solids[0] && limit < reach + 1.25) {
-        house.visible = false
-        continue
-      }
-      distance = Math.min(distance, Math.max(0.15, limit))
+    overhead += ((g.boss?.kind === 'hornet' ? g.boss.y * 0.68 : suspended ? g.boss.y : 0) - overhead) * k(7)
+    lift += (player.y - lift) * k(12)
+    const fire = nearest(player, outposts),
+      close = clamp((24 - dist(player, fire)) / 12, 0, 1),
+      front = clamp(((player.x - fire.x) * sin(yaw) + (player.z - fire.z) * cos(yaw)) / 4, 0, 1)
+    vista += (close * front * (1 - flight) - vista) * k(3)
+    const panorama = zoom ? 0 : vista
+    const tall = innerWidth < innerHeight
+    const reach = zoom || (tall ? 6.3 : 5.5) + 0.8 * fast + 3 * flight + 2.45 * panorama + 3.6 * combat + (player.ride ? 2.1 : 0) + (g.boat.crew.includes(id) ? 2.4 : 0)
+    // Follow with a little give, and look slightly ahead of the run.
+    const vx = (player.x - eyeAt.x) / max(dt, 0.001),
+      vz = (player.z - eyeAt.z) / max(dt, 0.001)
+    const give = k(zoom ? 60 : 13)
+    eyeAt.x += (player.x - eyeAt.x) * give
+    eyeAt.z += (player.z - eyeAt.z) * give
+    if (hypot(player.x - eyeAt.x, player.z - eyeAt.z) > 1.4) {
+      const d = hypot(player.x - eyeAt.x, player.z - eyeAt.z)
+      eyeAt.x = player.x - ((player.x - eyeAt.x) / d) * 1.4
+      eyeAt.z = player.z - ((player.z - eyeAt.z) / d) * 1.4
     }
-    // Cut away the local landmark only when it blocks the view during the duel.
-    obstacles.forEach((prop, i) => {
+    const run = clamp(player.speed / 9, 0, 1) * (zoom ? 0 : 0.85)
+    lead.x += (sin(player.angle) * run - lead.x) * k(2.4)
+    lead.z += (cos(player.angle) * run - lead.z) * k(2.4)
+    dip = max(0, dip - dt * 1.3)
+    const target = vec(
+      eyeAt.x + lead.x,
+      grounded + (zoom ? 1.34 + player.y : 1.5 + (player.ride ? 0.75 : 0) + 0.41 * panorama + overhead * 0.89 + lift * (0.36 + 0.6 * flight)) - dip * sin(min(1, dip * 4) * PI * 0.5) * 0.7,
+      eyeAt.z + lead.z,
+    )
+    if (fight && !zoom) {
+      // Keep both the fox and the heart in the frame.
+      target.x += clamp((fight.x - player.x) * 0.2, -3, 3)
+      target.z += clamp((fight.z - player.z) * 0.2, -3, 3)
+      target.y += 0.7
+    }
+    const inclination = clamp(pitch + (zoom ? 0 : 0.13 * flight + 0.16 * combat), -0.21, 1.15)
+    const vector = vec(sin(yaw) * cos(inclination), sin(inclination), cos(yaw) * cos(inclination))
+    const shoulder = panorama * 0.194
+    vector.x += cos(yaw) * shoulder
+    vector.z -= sin(yaw) * shoulder
+    const huntSite = g.boss?.kind === 'hornet' ? 2 : g.boss?.kind === 'weaver' ? 1 : 0
+    const free = clearance(player, vector, reach, g, huntSite)
+    reachNow += (free - reachNow) * (free < reachNow ? k(26) : k(3.2))
+    if (zoom || first) reachNow = free
+    const distance = reachNow
+    screens.forEach((prop, i) => {
       const dx = prop.position.x - player.x,
         dz = prop.position.z - player.z
-      const obstructed =
-        g.boss &&
-        dx * vector.x + dz * vector.z > 0 &&
-        Math.abs(dx * vector.z - dz * vector.x) < 1.9 &&
-        Math.hypot(dx, dz) < 8
-      prop.visible = !(i === huntSite && obstructed)
+      prop.visible = !(i === huntSite && g.boss && dx * vector.x + dz * vector.z > 0 && abs(dx * vector.z - dz * vector.x) < 1.9 && hypot(dx, dz) < 8)
     })
-    updateOutposts(g, player, clock)
-    updateWildlife(g, player, clock, night)
-    updateQuest(g, player, clock, house.visible)
-    halos.forEach((s) => (s.visible = house.visible))
-    avatars[id].visible = distance > 1.82
+    avatars[id].visible = distance > 1.5
     camera.position.copy(target).addScaledVector(vector, distance)
-    camera.position.y = Math.max(camera.position.y, floor(camera.position.x, camera.position.z) + 0.47)
-    updateGarden(g, clock, player, camera.position.distanceTo(target))
+    // Rise over a bump that would hide the fox.
+    let raise = 0
+    for (let i = 1; i <= 4; i++) {
+      const t = i / 4,
+        x = target.x + (camera.position.x - target.x) * t,
+        z = target.z + (camera.position.z - target.z) * t
+      raise = max(raise, (floor(x, z) + 0.45 - (target.y + (camera.position.y - target.y) * t)) / t)
+    }
+    camera.position.y += max(0, raise)
     const side = distance * shoulder
-    camera.lookAt(target.x + Math.cos(yaw) * side, target.y, target.z - Math.sin(yaw) * side)
-    dome.position.copy(camera.position)
-    if (quality === 0) renderer.render(scene, camera)
-    else
-      shoot(
-        camera.position.distanceTo(target),
-        zoom ? 1.5 : Math.max(0.13, 0.89 - combat * 0.69 - flight * 0.51 - panorama * 0.54),
-        quality,
-      )
+    look.set(target.x + cos(yaw) * side, target.y, target.z - sin(yaw) * side)
+    camera.lookAt(look)
+    trauma = max(0, trauma - dt * 1.5)
+    if (trauma > 0.01) {
+      const a = trauma * trauma,
+        t = clock * 31
+      camera.rotateZ(0.028 * a * sin(t * 1.1))
+      camera.rotateX(0.022 * a * sin(t * 1.37 + 1))
+      camera.rotateY(0.022 * a * sin(t * 0.93 + 2))
+    }
+    const fov = (tall ? 62 : 48) + (zoom ? 0 : fast * 5 + flight * 5 + (player.dash > 0.45 ? 3 : 0))
+    if (abs(fov - camera.fov) > 0.02) {
+      camera.fov += (fov - camera.fov) * k(6)
+      camera.updateProjectionMatrix()
+    }
+    camera.updateMatrixWorld()
+    pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    frustum.setFromProjectionMatrix(pv)
+    const focus = camera.position.distanceTo(target)
+    setAir(5, player.x, level + player.y + (player.ride ? 1 : 0), player.z, focus)
+
+    /* ---- the world in view ---- */
+    camera.getWorldDirection(look)
+    const flat = hypot(look.x, look.z) || 1
+    trees.update(player, frustum, camera.position)
+    scenery.update(g, player, frustum, camera.position, clock, dt)
+    grass.update(player, { x: look.x / flat, z: look.z / flat }, [
+      [0.6, 0.42, 0],
+      [0.9, 0.72, 0.55],
+      [1, 1, 1],
+    ][quality])
+    water.update(player)
+    const outer = clamp((hypot(player.x, player.z) - 96) / 50, 0, 1)
+    landWeights(player.x, player.z, w8)
+    // Firefly and pollen swarms, falling leaves and the grade follow the land.
+    const glowwood = w8[5] * outer
+    fx.mood.value.x += (glowwood - fx.mood.value.x) * k(1.2)
+    fx.mood.value.y = 1
+    const L = post.look
+    let gr = 1,
+      lx = 0,
+      ly = 0,
+      lz = 0,
+      gx = 0,
+      gy = 0,
+      gz = 0,
+      sat = 0,
+      lr = 0,
+      lg = 0,
+      lb = 0,
+      drop = 0
+    for (let i = 0; i < 8; i++) {
+      const v = w8[i] * outer,
+        [a, b, c] = grades[i]
+      gr -= v
+      lx += a[0] * v
+      ly += a[1] * v
+      lz += a[2] * v
+      gx += b[0] * v
+      gy += b[1] * v
+      gz += b[2] * v
+      sat += c * v
+      tint.set(lands[i].leaf)
+      lr += tint.r * v
+      lg += tint.g * v
+      lb += tint.b * v
+      drop += v * [0.12, 0.8, 0.25, 0.3, 0.12, 0.5, 0.05, 0.35][i]
+    }
+    gr = max(0, gr)
+    const n = night * 0.6
+    L.lift.value.set(lx + 0.006 * gr - 0.004 * n, ly + 0.004 * gr, lz + 0.022 * n)
+    L.gain.value.set(gx + gr * 1.03 - 0.06 * n, gy + gr, gz + gr * 0.95 + 0.1 * n)
+    L.colour.value = sat + gr * 1.1 - 0.12 * hour.rain
+    L.exposure.value = 0.95 + 0.42 * night + glowwood * 0.25
+    L.focus.value = focus
+    L.aperture.value = zoom ? 1.35 : max(0.12, 0.6 - combat * 0.4 - flight * 0.4 - panorama * 0.4)
+    L.bloom.value = 0.075 + 0.05 * night
+    hurt = max(0, hurt - dt * 1.7)
+    L.hurt.value = max(hurt * 0.75, player.hp > 0 && player.hp < 30 ? 0.22 + 0.12 * sin(clock * 5) : 0, player.down > 0 ? 0.7 : 0)
+    const wv = place.wave
+    if (wv && wv.t < 1.3) {
+      const q = project(wv, 1.5, true)
+      if (q) L.aim.value.set(q[0] / innerWidth, 1 - q[1] / innerHeight, 0.05 + wv.t * 0.9, 0.045 * (1 - wv.t / 1.3))
+    } else L.aim.value.set(0, 0, 0, 0)
+    fx.leaf.value.set(lr + gr * 0.5, lg + gr * 0.42, lb + gr * 0.08, min(1, drop + gr * 0.35))
+    api.wave = wv ? wv.t : 0
+    post.render()
   }
-  function project(o, y = 1.65) {
+  const tint = new T.Color()
+  function project(o, y = 1.65, wide = false) {
     const v = vec(o.x, floor(o.x, o.z) + y, o.z).project(camera)
-    return v.z < 1 && v.z > 0 && Math.abs(v.x) < 0.93 && Math.abs(v.y) < 0.82
-      ? [((v.x + 1) * innerWidth) / 2, ((1 - v.y) * innerHeight) / 2]
-      : null
+    return v.z < 1 && v.z > 0 && abs(v.x) < (wide ? 1.4 : 0.93) && abs(v.y) < (wide ? 1.4 : 0.82) ? [((v.x + 1) * innerWidth) / 2, ((1 - v.y) * innerHeight) / 2] : null
   }
-  return {
+  const api = {
     render,
     project,
     setQuality,
+    surface,
+    shake,
+    ready,
+    progress,
+    forced,
+    post,
+    renderer,
+    camera,
+    scene,
+    wave: 0,
+    set onSound(f) {
+      listen = f
+    },
+    // Compile every shader while the loading screen is up.
+    async prepare(g) {
+      await ready()
+      await renderer.compileAsync(scene, camera)
+      render(g, 0, 0.5, 0.35, 0)
+    },
+    veil: (r, g, b, a) => post.look.veil.value.set(r, g, b, a),
     get quality() {
       return quality
     },
+    get stats() {
+      return { calls: post.calls, triangles: post.triangles, frame, scale, size: [...size] }
+    },
   }
+  return api
 }

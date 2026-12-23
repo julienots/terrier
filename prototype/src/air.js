@@ -30,15 +30,17 @@ float luma(vec3 c){return dot(c,vec3(.25,.65,.1));}
 vec3 throughAir(vec3 col,vec3 w,vec3 eye){
   float len=length(w);
   vec3 d=w/max(len,.001);
+  #ifndef CLEAN
   if(air[7].w>.001){
     vec2 q=eye.xz+w.xz-air[7].xy;
     float edge=length(q)+3.*sin(q.x*.31+q.y*.17)+2.*sin(q.y*.43);
     float sick=air[7].w*smoothstep(air[7].z-9.,air[7].z+3.,edge);
     float l=luma(col);
-    col=mix(col,vec3(l*.72+.004,l*.62+.003,l*.86+.012),sick*.72);
+    col=mix(col,vec3(l*.80+.004,l*.74+.004,l*.84+.009),sick*.72);
     float ring=smoothstep(8.,0.,abs(edge-air[7].z))*step(1.,air[7].z);
     col+=vec3(1.,.78,.32)*ring*ring*(.25+l*2.);
   }
+  #endif
   // Mist lies in the hollows and thins out above the canopy.
   float base=air[3].w;
   float a=(eye.y-base)*.055,b=(eye.y+w.y-base)*.055;
