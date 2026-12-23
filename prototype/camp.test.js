@@ -441,6 +441,26 @@ test('à deux, le plus grand camp voyage dans un message compact et valide', () 
   bad.base.items[0].k = '<b>'
   assert.equal(validState(bad), false)
 })
+test('à deux, un renard à terre se relève grâce à l’autre et le départ de l’invité ne casse rien', () => {
+  const g = fortress(4)
+  joinPartner(g)
+  const [a, b] = g.players
+  Object.assign(b, { x: door.x + 2, z: door.z + 3, hp: 0, down: 12, pack: { wood: 6 } })
+  Object.assign(a, { x: b.x + 9, z: b.z })
+  run(g, 1)
+  assert.equal(b.hp, 0)
+  Object.assign(a, { x: b.x + 1, z: b.z })
+  run(g, 2.2)
+  assert.ok(b.hp > 40)
+  g.base.follow = 1
+  act(g, 0, 'night')
+  run(g, 12)
+  assert.ok(mustered(g) > 0)
+  const h = restoreGame(JSON.parse(JSON.stringify(g)))
+  assert.equal(h.duo, false)
+  run(h, 5)
+  assert.equal(h.base.items.length, g.base.items.length)
+})
 test('un joueur ordinaire fait grandir la souche pendant des jours sans impasse', () => {
   const { g, log } = campaign({ days: 12 })
   assert.ok(g.base.heart >= 4, 'palier ' + g.base.heart)

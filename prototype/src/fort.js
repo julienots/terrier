@@ -24,17 +24,17 @@ export function makeFort(scene, clearing, glow, fx, shake, sound) {
   scene.add(group)
   /* ---- one batch per drawing ---- */
   const batches = new Map()
-  function batch(name, l) {
-    const key = name + ':' + drawn(l)
+  function batch(name, l, far) {
+    const key = name + ':' + drawn(l) + (far ? ':far' : '')
     let b = batches.get(key)
     if (!b) batches.set(key, (b = { name, l, n: 0, size: 0, m: null }))
     return b
   }
-  function put(name, l) {
-    const b = batch(name, l)
+  function put(name, l, far = false) {
+    const b = batch(name, l, far)
     if (b.n >= b.size) {
       const size = max(4, b.size * 2),
-        m = new T.InstancedMesh(shape(name, l), skin, size)
+        m = new T.InstancedMesh(shape(name, l, far), skin, size)
       m.frustumCulled = false
       m.castShadow = m.receiveShadow = true
       if (b.m) {
@@ -155,7 +155,8 @@ export function makeFort(scene, clearing, glow, fx, shake, sound) {
       k = 0,
       flame = 0
     const items = g.base.items,
-      reach = max2
+      reach = max2,
+      sharp = max2 < 80 ? 8 : max2 < 110 ? 12 : 18
     const alive = new Set()
     for (const v of items) {
       alive.add(v.i)
@@ -225,7 +226,9 @@ export function makeFort(scene, clearing, glow, fx, shake, sound) {
           lean = (hurt * 0.1 + (ruin ? 0.1 : 0)) * cos(v.i * 4.1)
         const y = s.y - (v.b > 0 && v.l === 1 ? (1 - fresh) * H * 0.8 : 0)
         place(v.x, y - (ruin ? 0.12 : 0.02), v.z, v.a, bounce, (ruin ? 0.38 : 1) * (v.b > 0 && v.l > 1 ? fresh : 1) * bounce, tilt, lean)
-        put(v.k, v.l)
+        // A little slack around the limit, so that a piece never flickers between its two drawings.
+        s.far = far > (s.far ? 0.92 : 1.05) * sharp
+        put(v.k, v.l, s.far)
         if (v.b > 0) {
           const r = v.k === 'wall' ? 0.9 : kinds[v.k].r
           place(v.x, s.y, v.z, v.a, r * 1.08, (H * 0.85) / 1.25)
@@ -267,7 +270,7 @@ export function makeFort(scene, clearing, glow, fx, shake, sound) {
           s.yaw += da * (1 - exp(-9 * dt))
           const back = v.k === 'turret' ? s.kick * 0.2 : 0
           place(v.x - sin(s.yaw) * back, top + (v.k === 'turret' ? 0 : 0), v.z - cos(s.yaw) * back, s.yaw, bounce, bounce, 0, v.k === 'sling' ? pitch : v.k === 'turret' ? -s.kick * 0.2 : 0)
-          put(v.k + (v.k === 'sling' ? 'Arm' : 'Head'), v.l)
+          put(v.k + (v.k === 'sling' ? 'Arm' : 'Head'), v.l, s.far)
         }
         if (v.k === 'flag' && ribbonAt < ribbons.length) {
           const r = ribbons[ribbonAt++]

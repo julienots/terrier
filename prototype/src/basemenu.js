@@ -138,7 +138,8 @@ function batir(g) {
   const wip = b.items.filter((v) => v.b > 0)
   return (
     (wip.length ? `<p class="note">${wip.length > 1 ? wip.length + ' chantiers en cours' : 'Chantier en cours : ' + kinds[wip[0].k].name.toLowerCase()}. Reste à côté, ça va deux fois plus vite.</p>` : '') +
-    groups
+    // On the first day only the workbench can be built: it comes first.
+    (count(g, 'bench') ? groups : [groups[1], groups[0], groups[2]])
       .map(([id, name]) => {
         const list = Object.keys(kinds).filter((k) => kinds[k].group === id && kinds[k].at <= b.heart + 2)
         return `<h3>${name}</h3><div class="cards">${list.filter((k) => kinds[k].at <= b.heart).map(card).join('')}${list.filter((k) => kinds[k].at > b.heart).map(card).join('')}</div>`

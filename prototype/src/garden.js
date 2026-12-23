@@ -142,7 +142,7 @@ function landmark(m, id) {
       for (let i = 0; i < 19; i++) {
         const a = (TAU * (i + j * 0.5)) / 19,
           r = 1.75 - 0.056 * j
-        m.ball(sin(a) * r, 0.79 + j * 0.448, cos(a) * r, 0.146, 0.15, 0.148, 0x4c5c5b, 0, 5)
+        m.ball(sin(a) * r, 0.79 + j * 0.448, cos(a) * r, 0.146, 0.15, 0.148, 0x4c5c5b, 0, 12)
       }
   } else if (id === 1) {
     // Raised shoulders, shallow growth scars and divided fronds on the giant carrot.

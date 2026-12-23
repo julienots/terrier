@@ -16,7 +16,7 @@ Fabrique un jeu de survie et de construction en monde ouvert pour deux renards h
 | Une semaine de jeu | Changer de palier, ouvrir une terre et sa matière rare, spécialiser l’équipage |
 | Des dizaines d’heures | Douze paliers, huit terres, la Ronce mère, puis les cernes sans fin |
 
-Rythme visé, vérifié par un robot : palier 2 à la fin du premier jour, palier 5 vers le dixième, palier 8 vers le vingt-cinquième, palier 12 après le cinquantième. Ensuite chaque cerne coûte 15 % de plus que le précédent, sans plafond.
+Rythme mesuré avec un robot qui bâtit bien et abrège ses journées : palier 2 après la première nuit, palier 5 vers le douzième jour, palier 8 vers le vingt-cinquième, palier 12 vers le quarante-cinquième, soit sept à huit heures de jeu. Un joueur moins régulier met environ une fois et demie plus de temps. Ensuite chaque cerne coûte 15 % de plus que le précédent, sans plafond.
 
 ## 3. Ressources
 
@@ -30,7 +30,7 @@ Rythme visé, vérifié par un robot : palier 2 à la fin du premier jour, palie
 ## 4. La base
 
 1. Placement libre dans le périmètre, au dixième d’unité, avec rotation. Les palissades s’accrochent bout à bout pour dessiner des courbes.
-2. Dix-huit sortes de pièces : établi, réserve, âtre, logis, caserne, potager, champignonnière, élevage de pucerons, ruche, forge, palissade, fosse de bardane, tourelle, lanterne à lucioles, fronde géante, loupe solaire, et le décor (lampion, fanion, pot fleuri, banc).
+2. Vingt sortes de pièces : établi, réserve, âtre, logis, caserne, potager, champignonnière, élevage de pucerons, ruche, forge, palissade, fosse de bardane, tourelle, lanterne à lucioles, fronde géante, loupe solaire, et le décor (lampion, fanion, pot fleuri, banc).
 3. Niveau maximal d’une pièce : le palier du Cœur. Chaque niveau change le dessin.
 4. Un chantier prend du temps. Un renard à côté l’accélère, deux renards l’accélèrent encore.
 5. Déplacer est gratuit le jour. Démonter rend 75 %.
@@ -75,7 +75,7 @@ Même réserve, mêmes droits pour bâtir, améliorer, commander. Chantiers acc�
 
 | Point | Preuve attendue |
 |---|---|
-| Aucune impasse de progression | Robot sur plus de cinquante jours |
+| Aucune impasse de progression | Robot sur plus de cinquante jours, et prix de chaque palier payable jusqu’au soixantième |
 | Durée | Jours et heures par palier, mesurés |
 | Anciennes sauvegardes | Test de migration depuis les versions 1 à 6 |
 | Duo | Deux navigateurs, un invité qui bâtit, taille du message avec une base pleine |

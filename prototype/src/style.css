@@ -2574,7 +2574,7 @@ img[data-pic]:not([src]) {
     min-width: 0;
   }
 }
-@media (max-width: 560px) {
+@media (max-width: 700px) {
   #content .leaves button b {
     display: none;
   }

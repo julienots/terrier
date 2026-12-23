@@ -2,11 +2,13 @@
 
 Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantesque, une souche creuse à agrandir, de l'exploration et de l'automatisation le jour, la défense de la base la nuit. Jouable seul ou à deux sur la même partie (rejoindre et quitter à tout moment).
 
-## [Terrier 1.1 · La Ronce](prototype/README.md)
+## [Terrier 2.0 · Grandir](prototype/README.md)
 
-Un domaine de huit terres, 36 fois plus grand que la version 0.6, une grande quête avec sa fin, une monture, des corps articulés et un rendu entièrement refait.
+La souche devient un camp à bâtir seul ou à deux : ressources à rapporter de huit terres, vingt sortes de pièces à améliorer, un équipage de mulots et des sièges chaque nuit. La partie n’a pas de fin. [Cahier des charges](GRANDIR.md).
 
-![Sureau devant la souche](prototype/captures/souche.jpg)
+![Un camp bâti autour de la souche](prototype/captures/camp-jour.jpg)
+
+![Les bêtes devant les palissades](prototype/captures/camp-siege.jpg)
 
 ![Un Cœur de ronce dans le Verger tombé](prototype/captures/coeur-de-ronce.jpg)
 
@@ -14,15 +16,7 @@ Un domaine de huit terres, 36 fois plus grand que la version 0.6, une grande qu�
 
 **Duo sur Android** — Installez l’APK sur les deux téléphones et connectez-les au même Wi-Fi privé. À l’accueil, ouvrez **Duo Wi-Fi**. Choisis **Héberger mon jardin** sur le premier téléphone. Sur l’autre, entre les 11 chiffres affichés et touche **Rejoindre**. La partie reste sauvegardée chez l’hôte.
 
-Le premier chapitre, **Les sept notes**, est jouable dans un navigateur, en solo ou en duo par code. Explore les onze lieux sans chargement, récupère le bouton, équipe la souche et défends-la de nuit.
-
-Dans **Pause**, choisis la qualité visuelle du jardin ou passe en **Mode photo** pour cadrer ton renard et enregistrer une image sans interface.
-
-Touche le livre doré ou appuie sur **J** pour commencer **Le chant du dé**. Ouvre les deux vannes, attire la Baveuse contre le dé et améliore le Cœur de la souche après un siège réussi. Une fois la samare débloquée, les fleurs orange permettent de survoler le jardin.
-
-Après le Cœur II, ouvre le carnet pour suivre **Les fils du potager**. Tire le ruban du sachet, décolle vers la pince de zinc et allume le fanal pour défier la Fileuse. La victoire débloque la culture des graines à la souche.
-
-Dans **Carte → Radeau**, repère le ponton de la mare. Le premier à bord pilote et le second peut ramer. Récupère le miroir du bouchon flottant. Une fois le potager construit, le Bourdon noir t’attend au sud de la mare.
+Le jeu se joue aussi dans un navigateur, en solo ou en duo par code avec le serveur local. Dans **Pause**, choisis la qualité visuelle ou passe en **Mode photo**.
 
 Avec Node.js 22 ou 24, depuis la racine du dépôt, lance le serveur puis ouvre [le jeu sur cet ordinateur](http://localhost:3000/).
 
@@ -42,7 +36,7 @@ Le [guide du prototype](prototype/README.md) détaille les commandes tactiles, l
 
 Le dossier décrit le parcours du premier jour, les sept régions, les ateliers, la défense nocturne, la coopération Android et iOS, les choix artistiques et techniques et le plan de production. La [maquette de la souche](conception/souche.svg) illustre la gestion du potager à deux.
 
-Dans le classeur, modifier les cellules ocre des feuilles **Vagues**, **Bestiaire** et **Atelier**. La feuille **Bilan** compare les sièges en solo et en duo. Les valeurs sont des hypothèses de conception. Le prototype reprend les deux vagues du premier palier et les trois du deuxième.
+Dans le classeur, modifier les cellules ocre des feuilles **Vagues**, **Bestiaire** et **Atelier**. La feuille **Bilan** compare les sièges en solo et en duo. Les valeurs sont des hypothèses de conception. Le jeu 2.0 a son propre équilibrage, dans `prototype/src/plans.js`.
 
 Les deux illustrations de conception ont été générées pour ce dossier.
 

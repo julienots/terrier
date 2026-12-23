@@ -1,6 +1,6 @@
 # Terrier pour Android
 
-La version 1.1 se construit avec les commandes ci-dessous. La [version 0.6](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk) reste en téléchargement.
+La version 2.0 se construit avec les commandes ci-dessous. La [version 0.6](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk) reste en téléchargement.
 
 Terrier fonctionne sur Android 8 ou plus récent avec Android System WebView compatible WebGL 2. Le solo fonctionne hors ligne. Le duo utilise le réseau Wi-Fi local, sans ordinateur ni serveur externe.
 
@@ -19,7 +19,7 @@ Ouvre la carte et choisis **Moulin**, **Serre**, **Verger** ou **Carillon**. Pou
 1. Installez cette version sur deux téléphones Android et connectez-les au même Wi-Fi privé.
 2. Sur le premier, ouvre **Duo Wi-Fi → Héberger mon jardin**. En cours de partie, tu peux aussi ouvrir **Groupe → Créer le code**.
 3. Sur le second, choisis **Duo Wi-Fi**, saisis les 11 chiffres affichés sur le premier, y compris les zéros au début, et touche **Rejoindre**.
-4. Sureau héberge le monde. Brume arrive à ses côtés lors de sa première visite. Les stocks, les constructions et la progression des quêtes sont communs. La sauvegarde du jardin de Sureau reste sur le premier téléphone. Brume garde sa partie solo sur le second.
+4. Sureau héberge le monde. Brume arrive à ses côtés lors de sa première visite. Les stocks, les constructions et la progression des quêtes sont communs, et les deux renards peuvent bâtir, améliorer et commander. La sauvegarde du jardin de Sureau reste sur le premier téléphone. Brume garde sa partie solo sur le second.
 5. Pour partir, Brume choisit **Groupe → Quitter le jardin**. Sureau peut continuer seul. Brume peut revenir avec le même code tant que le groupe reste ouvert. Si Sureau ferme le groupe, il faudra un nouveau code.
 
 ![Menu du duo sur Android](../captures/duo-wifi.jpg)
@@ -47,7 +47,7 @@ Sans la clé d’origine, ajouter `export TERRIER_ID=com.julienots.terrier.ronce
 
 Le script requiert un magasin PKCS12 avec l’alias `terrier` et le même mot de passe pour le magasin et la clé. Le fichier privé indiqué par `TERRIER_PASSWORD_FILE` contient ce mot de passe sur une seule ligne. Conserver ces deux fichiers hors du dépôt, avec une sauvegarde privée. Android exige la même clé et un code de version supérieur pour mettre à jour une installation existante.
 
-Le script vérifie l’alignement, la signature et l’identité du HTML embarqué avant de produire `android/build/Terrier-1.1.0.apk`. Les permissions Android `INTERNET` et `ACCESS_NETWORK_STATE` servent aux sockets du duo et à la sélection du réseau Wi-Fi. `VIBRATE` sert aux chocs. Le chargement réseau dans la WebView reste désactivé. L’interface de jeu et les ressources sont intégrées à l’APK.
+Le script vérifie l’alignement, la signature et l’identité du HTML embarqué avant de produire `android/build/Terrier-2.0.0.apk`. Les permissions Android `INTERNET` et `ACCESS_NETWORK_STATE` servent aux sockets du duo et à la sélection du réseau Wi-Fi. `VIBRATE` sert aux chocs. Le chargement réseau dans la WebView reste désactivé. L’interface de jeu et les ressources sont intégrées à l’APK.
 
 ### Vérifier le transport local avec le JDK
 

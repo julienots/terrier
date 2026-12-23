@@ -51,9 +51,10 @@ export function makePlacing() {
       a = round(atan2(sin(a), cos(a)) * 100) / 100
       const no = s.moving ? '' : canPlace(g, s.k)
       let why = no === 'Il manque' ? 'Il manque des matières' : no || refusal(g, s.k, x, z, a, s.moving)
-      if (why === 'Place occupée')
-        // A hand's width away is often enough.
-        search: for (const q of [0.4, 0.8, 1.2])
+      // A step aside is often enough, a little more in front of the door and the trunk.
+      const slack = { 'Place occupée': 1.2, 'Laisse la porte libre': 3.2, 'Trop près du tronc': 2.4 }[why]
+      if (slack)
+        search: for (let q = 0.4; q <= slack + 0.01; q += 0.4)
           for (let i = 0; i < 12; i++) {
             const X = tenth(x + sin((i * PI) / 6) * q),
               Z = tenth(z + cos((i * PI) / 6) * q)

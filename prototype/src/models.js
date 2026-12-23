@@ -15,6 +15,17 @@ const transform = new T.Matrix4(),
 const q = new T.Quaternion(),
   up = vec(0, 1, 0)
 const mat = outdoors('prop')
+// Rounder up close, coarser far away: the same drawing with fewer sides.
+let detail = 1
+export function coarse(k, draw) {
+  detail = k
+  try {
+    return draw()
+  } finally {
+    detail = 1
+  }
+}
+const sides = (n, least) => (detail === 1 ? n : Math.max(Math.min(n, least), Math.round(n * detail)))
 export class Model {
   constructor() {
     this.xyz = []
@@ -40,6 +51,7 @@ export class Model {
     else for (let j = 0; j < p.count; j++) this.idx.push(offset + j)
   }
   ball(x, y, z, a, b, c, color, turn = 0, n = 8) {
+    n = sides(n, 5)
     this.add(
       shape('s' + n, () => new T.SphereGeometry(1, n, Math.max(4, (n / 1.5) | 0))),
       color,
@@ -58,6 +70,7 @@ export class Model {
     )
   }
   rod(start, end, r, R, color, n = 8) {
+    n = sides(n, 4)
     const a = vec(...start),
       b = vec(...end),
       delta = b.clone().sub(a),
@@ -70,11 +83,12 @@ export class Model {
     this.rod([x, y, z], [x, y + h, z], r, R, color, n)
   }
   ring(x, y, z, r, t, color, axis = 'z', n = 20) {
+    n = sides(n, 7)
     const rot = q.setFromEuler(
       new T.Euler(axis === 'y' ? Math.PI / 2 : 0, axis === 'x' ? Math.PI / 2 : 0, 0),
     )
     this.add(
-      shape('t' + n + '-' + t / r, () => new T.TorusGeometry(1, t / r, 5, n)),
+      shape('t' + n + '-' + t / r, () => new T.TorusGeometry(1, t / r, n < 10 ? 3 : 5, n)),
       color,
       vec(x, y, z),
       vec(r, r, r),

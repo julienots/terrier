@@ -999,7 +999,13 @@ $('#plan-stop').onclick = endPlacing
 $('#plan-left').onclick = () => placing.rotate(1)
 $('#plan-right').onclick = () => placing.rotate(-1)
 $('#plan-ok').onclick = layDown
-$('#goal').onclick = () => focusOn(destination()[1])
+$('#goal').onclick = () => {
+  const [text, at] = destination()
+  // At home, a building goal opens the right page of the book.
+  const leaf = /^Bâtis/.test(text) ? 'batir' : /^Améliore/.test(text) ? 'souche' : /^Donne du travail/.test(text) ? 'equipe' : ''
+  if (leaf && atHome(game, game.players[id])) baseMenu(leaf)
+  else focusOn(at)
+}
 const openMap = () => (outside(game.players[id]) || game.built.heart ? worldMenu() : mapMenu())
 const openBook = () => (outside(game.players[id]) || game.lights.every(Boolean) ? landsMenu() : journalMenu())
 function focusOn(obj) {
@@ -1399,7 +1405,7 @@ function hud(now) {
     game.boss && game.boss.state !== 'web'
       ? null
       : view.project(dest, dest === clip ? 7.5 : dest.id === undefined ? 2.16 : 1.75)
-  show('#target', !outposts.includes(dest) && !!pos && pos[1] > 114 && d > 2.65 && d < 38)
+  show('#target', !outposts.includes(dest) && !!pos && pos[1] > (pos[0] < 250 ? 176 : 114) && d > 2.65 && d < 38)
   if (pos) {
     $('#target').style.left = pos[0] + 'px'
     $('#target').style.top = pos[1] + 'px'

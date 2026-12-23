@@ -1,5 +1,5 @@
 // The shapes of the camp: one drawing per piece and per level, made of found things.
-import { Model, TAU, vec } from './models.js'
+import { Model, TAU, coarse, vec } from './models.js'
 import * as T from 'three'
 const { sin, cos, min, max, floor, sqrt, PI, abs } = Math
 const bark = 0x7d4526,
@@ -555,11 +555,12 @@ export const heights = { bench: 1.9, store: 2.9, hearth: 1.5, nest: 1.9, plot: 1
 export const drawn = (l) => min(l, 12)
 export const headAt = { turret: (l) => 1.0 + 0.09 * min(l, 12), sling: () => 1.35, lens: () => 1.5 }
 const cache = new Map()
-export function shape(name, l = 1) {
-  const key = name + ':' + drawn(l)
+// Seen from a distance, the same piece costs a third of the triangles.
+export function shape(name, l = 1, far = false) {
+  const key = name + ':' + drawn(l) + (far ? ':far' : '')
   if (!cache.has(key)) {
     const m = new Model()
-    draw[name](m, drawn(l))
+    coarse(far ? (name === 'wall' || name === 'store' ? 0.34 : 0.45) : name === 'wall' ? 0.75 : 1, () => draw[name](m, drawn(l)))
     const g = m.mesh().geometry
     cache.set(key, g)
   }
@@ -619,7 +620,9 @@ export function treasure(type) {
 /* ---------- The house grows with its heart ----------
    Drawn around the axis of the stump. Every second level adds a storey made of
    something found, the others hang a cabin on the trunk. */
-export function crown(h) {
+// The storeys stand high above the eyes: they need fewer sides than what is at hand.
+export const crown = (h) => coarse(0.62, () => storeys(h))
+function storeys(h) {
   const m = new Model()
   const floors = 1 + min(7, floor(h / 2))
   let y = 6.09,

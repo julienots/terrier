@@ -12,7 +12,7 @@ mkdir -p "$out"
 tmp="$(mktemp -d "$out/pack.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/assets" "$tmp/classes" "$tmp/dex"
-apk="$out/Terrier-1.1.0.apk"
+apk="$out/Terrier-2.0.0.apk"
 (cd .. && npm run build)
 cp ../dist/Terrier.html "$tmp/assets/Terrier.html"
 
