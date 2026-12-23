@@ -2090,7 +2090,7 @@ button.gold .cost i {
   color: #4a3016;
 }
 #content .grow .short,
-.grow .cost i.short {
+#content .grow .cost i.short {
   color: #b3371c;
 }
 #content .grow .ok {

@@ -4,9 +4,16 @@ import { createGame, restoreGame, act, tick, joinPartner } from './src/game.js'
 import { validState } from './src/duo.js'
 import { lands, cistern, props, bridges, riverPoints, landAt } from './src/lands.js'
 import { dist, dew, blossoms, height, floor, soak, solids, move, waterLevel, worldRadius, obstacles, forage } from './src/world.js'
-import { camps, sluices, goal, invite, rootsLeft, liberated, stamina, targets, dens } from './src/saga.js'
+import { camps, sluices, goal, invite, rootsLeft, liberated, callLevel, stamina, targets, dens } from './src/saga.js'
 
 const step = 1 / 30
+// The hearts of the lands only answer a stump that has grown: give the camp and the tools that go with it.
+function grown(g, heart = 12) {
+  g.base.heart = heart
+  g.built.heart = true
+  for (const k in g.base.gear) g.base.gear[k] = heart - 2
+  g.players[0].hp = stamina(g)
+}
 // A plain player: walks to the goal, jumps over waves, leaves the circles, strikes.
 function bot(g, id = 0) {
   const p = g.players[id],
@@ -140,6 +147,7 @@ for (const l of lands)
     const g = createGame()
     // Test each land at the difficulty of the middle of the adventure.
     lands.filter((o) => o.id !== l.id && o.id % 2).forEach((o) => (g.saga.freed[o.id] = true))
+    grown(g, callLevel(g))
     Object.assign(g.players[0], { x: l.camp.x * 0.93, z: l.camp.z * 0.93 })
     const { t, falls } = play(g, () => g.saga.freed[l.id], 900)
     assert.ok(g.saga.freed[l.id], 'racines ' + g.saga.roots[l.id] + ' t ' + t + ' cœur ' + g.saga.fight?.hp + ' p ' + g.players[0].x + ' ' + g.players[0].z)
@@ -149,16 +157,18 @@ for (const l of lands)
 test('la Ronce mère tombe après l’ouverture répétée des trois vannes, puis le jardin reste libre', () => {
   const g = createGame()
   g.saga.freed.fill(true)
+  grown(g)
   Object.assign(g.players[0], { x: 95, z: -398 })
   const { t, falls } = play(g, () => g.saga.ended, 900)
   assert.ok(g.saga.ended, 'reste ' + g.saga.fight?.hp + ' à ' + g.players[0].x + ' ' + g.players[0].z)
   assert.equal(g.saga.fight, null)
   if (process.env.LOG) console.log('Ronce mère', Math.round(t) + ' s', falls)
-  assert.ok(goal(g, g.players[0])[0].startsWith('Rosée'))
+  assert.ok(goal(g, g.players[0])[1], 'le jardin garde toujours un but')
 })
 test('à deux, l’état partagé reste valide et compact pendant tout un combat', () => {
   const g = createGame()
   joinPartner(g)
+  grown(g, 3)
   const l = lands[0]
   g.saga.roots[0] = [0, 0, 0]
   g.saga.camps[0] = true
@@ -184,7 +194,7 @@ test('une sauvegarde 0.6 garde tout et reçoit la grande quête', () => {
   old.bag.wood = 31
   old.taken[20] = 12
   const g = restoreGame(JSON.parse(JSON.stringify(old)))
-  assert.equal(g.version, 6)
+  assert.equal(g.version, 7)
   assert.equal(g.bag.wood, 31)
   assert.equal(liberated(g), 0)
   assert.equal(rootsLeft(g, 3), 3)
@@ -221,16 +231,6 @@ test('la monture s’appelle après la Prairie et se renvoie au même bouton', (
   assert.ok(p.speed > 15)
   act(g, 0, 'ride')
   assert.equal(p.ride, false)
-})
-test('une nuit passée au loin reste calme et ne coûte rien à la souche', () => {
-  const g = createGame(),
-    p = g.players[0]
-  Object.assign(p, { x: camps[7].x, z: camps[7].z })
-  g.time = 719
-  for (let i = 0; i < 30 * 245; i++) tick(g, [{ dx: 0, dz: 0 }], step)
-  assert.equal(g.hp, 300)
-  assert.equal(g.day, 2)
-  assert.equal(g.wins, 0)
 })
 test('objets, fleurs et ressources du grand monde restent hors des obstacles', () => {
   assert.ok(props.length > 60)

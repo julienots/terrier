@@ -3,14 +3,27 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, act, tick, idle } from './src/game.js'
 import { goal, invite, canRide, liberated, outside } from './src/saga.js'
+import { lands, landAt, cistern } from './src/lands.js'
 
 const { hypot, atan2, sin, cos, abs, sign } = Math
 const gap = (a, b) => hypot(a.x - b.x, a.z - b.z)
+// Freed lands send the player back to the camp: this one walks straight to the next heart.
+function road(g, p) {
+  const here = outside(p) && landAt(p.x, p.z),
+    open = lands.filter((l) => !g.saga.freed[l.id])
+  if (g.saga.fight || (here && !g.saga.freed[here.id])) return goal(g, p)[1]
+  if (open.length) return open.sort((a, b) => gap(a.camp, p) - gap(b.camp, p))[0].camp
+  return g.saga.camps[8] ? cistern : goal(g, p)[1]
+}
 function play(skill, seed) {
   let n = seed
   const luck = () => (n = (n * 16807) % 2147483647) / 2147483647
-  const g = createGame(),
-    p = g.players[0],
+  const g = createGame()
+  // Only the great quest is measured here: the camp has its own tests and its own robot.
+  g.base.heart = 12
+  g.built.heart = true
+  for (const k in g.base.gear) g.base.gear[k] = 6
+  const p = g.players[0],
     dt = 1 / 30,
     mark = { x: 0, z: 0, t: 0 }
   let time = 0,
@@ -29,7 +42,7 @@ function play(skill, seed) {
     const f = g.saga.fight,
       far = 112 / Math.max(1, Math.min(112, hypot(p.x, p.z))),
       // Only the great quest matters here, even when the road crosses the garden.
-      t = left ? goal(g, outside(p) ? p : { ...p, x: p.x * far, z: p.z * far })[1] : { x: p.x / 2 + 2, z: 140 }
+      t = left ? road(g, outside(p) ? p : { ...p, x: p.x * far, z: p.z * far }) : { x: p.x / 2 + 2, z: 140 }
     const near = g.enemies.filter((e) => e.hp > 0 && !p.ride && gap(e, p) < 6).sort((a, b) => gap(a, p) - gap(b, p))[0]
     let dx = 0,
       dz = 0,

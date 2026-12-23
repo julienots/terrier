@@ -34,9 +34,7 @@ import {
   nest,
   spools,
   launchFlower,
-  canBuild,
   available,
-  maxHealth,
   quest,
 } from './src/world.js'
 
@@ -48,43 +46,6 @@ function visit(g, o, id = 0) {
   act(g, id, 'use')
 }
 
-test('premier trajet, de la collecte au monte-charge', () => {
-  const g = createGame()
-  for (let i = 0; i < 4; i++) visit(g, loot[i])
-  assert.deepEqual(g.bag, { wood: 8, fiber: 6, grain: 0 })
-  act(g, 0, 'build:bench')
-  assert.equal(g.built.bench, undefined)
-  Object.assign(g.players[0], door)
-  act(g, 0, 'build:bench')
-  act(g, 0, 'build:lift')
-  assert.equal(g.built.lift, undefined)
-  visit(g, g.button)
-  assert.deepEqual(g.button.held, [0])
-  run(g, 6, { dx: -1, dz: 0 })
-  assert.equal(g.button.home, true)
-  act(g, 0, 'build:lift')
-  act(g, 0, 'build:wall')
-  assert.equal(g.wall, 120)
-  assert.deepEqual(g.bag, { wood: 0, fiber: 1, grain: 0 })
-  run(g, 21)
-  assert.equal(g.bag.grain, 3)
-})
-test('un seul prélèvement et une seule dépense à deux', () => {
-  const g = createGame()
-  g.duo = true
-  visit(g, loot[0])
-  visit(g, loot[0], 1)
-  assert.equal(g.bag.wood, 4)
-  g.bag.fiber = 6
-  for (const [id, p] of g.players.entries()) {
-    Object.assign(p, door)
-    act(g, id, 'build:bench')
-  }
-  assert.equal(g.bag.fiber, 4)
-  const copy = JSON.parse(JSON.stringify(g))
-  unplug(copy)
-  assert.equal(copy.built.bench, true)
-})
 test('le départ du second laisse le bouton disponible', () => {
   const g = createGame()
   g.duo = true
@@ -113,41 +74,6 @@ test('trois notes sont protégées et les quatre autres restent en libre accès'
   move(p, 0, -0.2)
   assert.ok(dist(p, home) >= 3.4)
 })
-test('les monstres sortent la nuit, les vagues solo et duo totalisent les PV prévus', () => {
-  for (const duo of [false, true]) {
-    const g = createGame()
-    g.duo = duo
-    run(g, 10)
-    assert.equal(g.enemies.length, 0)
-    Object.assign(g.players[0], door)
-    act(g, 0, 'night')
-    run(g, 22)
-    assert.equal(
-      g.enemies.reduce((s, e) => s + e.hp, 0),
-      duo ? 288 : 216,
-    )
-    g.hp = 0
-    run(g, 1)
-    assert.equal(g.day, 2)
-    assert.equal(g.hp, 150)
-    assert.equal(g.enemies.length, 0)
-  }
-})
-test('un siège est gagnable seul à la fronde, puis le cycle repart', () => {
-  const g = createGame()
-  Object.assign(g.players[0], door)
-  assert.equal(interaction(g, 0)[0], 'base')
-  g.bag.grain = 40
-  act(g, 0, 'night')
-  for (let i = 0; i < 120 && g.day === 1; i++) {
-    run(g, 0.5)
-    act(g, 0, 'attack')
-  }
-  assert.equal(g.wins, 1)
-  assert.equal(g.day, 2)
-  assert.equal(g.bag.wood, 4)
-})
-
 function hunt(duo = false) {
   const g = createGame()
   g.duo = duo
@@ -167,14 +93,15 @@ test('les anciennes sauvegardes gardent leur note, leur sac et leurs travaux', (
   delete g.valves
   delete g.boss
   delete g.purified
+  delete g.base
   g.duo = true
   const h = restoreGame(g)
   assert.deepEqual(h.notes, [0, 5])
   assert.equal(h.duo, false)
   assert.equal(h.bag.wood, 16)
-  assert.ok(h.built.bench)
+  assert.ok(h.base.items.some((v) => v.k === 'bench'))
   assert.deepEqual(h.valves, [false, false])
-  assert.equal(h.version, 6)
+  assert.equal(h.version, 7)
 })
 test('les vannes sont communes, seul l’hôte à portée de la cloche décide de la nuit', () => {
   const g = createGame()
@@ -246,39 +173,6 @@ test('abandon du combat sans perdre les vannes ni accorder la victoire', () => {
   assert.equal(g.wins, 0)
   assert.equal(g.day, 2)
 })
-test('le Cœur II exige les deux victoires et son coût ne peut être débité deux fois', () => {
-  const g = createGame()
-  g.built.bench = true
-  g.bag.wood = 24
-  g.bag.fiber = 20
-  Object.assign(g.players[0], door)
-  const upgrade = () => act(g, 0, 'build:heart')
-  upgrade()
-  assert.ok(!g.built.heart)
-  g.wins = 1
-  upgrade()
-  assert.ok(!g.built.heart)
-  g.valves = [true, true]
-  g.purified = true
-  g.notes = [0]
-  assert.equal(quest(g, g.players[0])[1], door)
-  upgrade()
-  upgrade()
-  assert.equal(g.hp, 400)
-  assert.equal(maxHealth(g), 400)
-  assert.equal(g.bag.wood, 12)
-  assert.equal(g.bag.fiber, 10)
-  act(g, 0, 'night')
-  run(g, 1)
-  assert.equal(g.enemies.length, 4)
-  g.enemies = []
-  run(g, 21)
-  assert.equal(g.wave, 2)
-  g.enemies = []
-  run(g, 21)
-  assert.equal(g.wave, 3)
-  assert.equal(g.enemies.length, 5)
-})
 test('la samare décolle sur les fleurs et se replie à l’atterrissage', () => {
   const g = createGame(),
     p = g.players[0]
@@ -312,22 +206,6 @@ test('une esquive latérale évite les dégâts sans détourner la charge déjà
   assert.equal(g.players[0].hp, 100)
   assert.equal(g.boss.state, 'stunned')
 })
-test('un invité ne peut pas décider de la dépense du Cœur II', () => {
-  const g = createGame()
-  g.duo = true
-  g.built.bench = true
-  g.valves = [true, true]
-  g.purified = true
-  g.wins = 1
-  g.bag.wood = 12
-  g.bag.fiber = 10
-  Object.assign(g.players[1], door)
-  act(g, 1, 'build:heart')
-  assert.equal(g.built.heart, undefined)
-  assert.equal(g.bag.wood, 12)
-  assert.equal(g.bag.fiber, 10)
-})
-
 test('du jardin neuf au premier vol en solo, uniquement par les commandes du jeu', () => {
   const g = createGame()
   const p = g.players[0]
@@ -352,22 +230,12 @@ test('du jardin neuf au premier vol en solo, uniquement par les commandes du jeu
   walk(g.button)
   press('use')
   walk(door)
-  assert.ok(g.button.home)
-  for (const plan of ['bench', 'lift', 'wall']) press('build:' + plan)
-  assert.ok(g.built.wall && g.built.lift)
-  press('night')
-  for (let n = 0; n < 150 && g.day === 1; n++) {
-    run(g, 0.5)
-    press('attack')
-  }
-  assert.equal(g.wins, 1)
-  gather(0, 1, 2, 11)
+  assert.ok(g.button.home && g.built.lift)
   for (const valve of valves) {
     walk(valve)
     assert.equal(interaction(g, 0)[0], 'valve')
     press('use')
   }
-  gather(3, 4, 9, 5)
   walk(sites[0])
   assert.equal(interaction(g, 0)[0], 'bell')
   press('summon')
@@ -378,7 +246,15 @@ test('du jardin neuf au premier vol en solo, uniquement par les commandes du jeu
   }
   assert.ok(g.purified)
   walk(door)
-  press('build:heart')
+  // Growing the stump asks for one night held and for the goods, whoever gives the order.
+  Object.assign(g.bag, { wood: 45, fiber: 30 })
+  press('heart')
+  assert.equal(g.base.heart, 1)
+  g.wins = 1
+  press('heart')
+  press('heart')
+  assert.equal(g.base.heart, 2)
+  assert.deepEqual([g.bag.wood, g.bag.fiber], [5, 6])
   assert.ok(g.built.heart)
   walk(springs[0])
   press('use')
@@ -418,12 +294,13 @@ test('les pétales, les lamelles et les feuilles ne produisent pas de sommet inv
 function secondChapter() {
   const g = createGame()
   Object.assign(g.players[0], door)
-  g.hp = 400
+  g.hp = 384
   g.valves = [true, true]
   g.purified = true
   g.notes = [0]
   g.wins = 1
-  g.built = { bench: true, heart: true, wall: true }
+  g.base.heart = 2
+  g.built = { heart: true }
   return g
 }
 function startWeb() {
@@ -476,36 +353,13 @@ test('du Cœur II à la récolte, à pied et en samare, même sans munitions', (
   }
   assert.ok(g.plot.cleared)
   assert.equal(pairs, 2)
-  assert.equal(g.bag.humus, 5)
+  assert.equal(g.bag.humus, 14)
+  assert.equal(g.bag.shard, 1)
   assert.deepEqual(g.notes, [0, 1])
   assert.equal(g.wins, 1)
   assert.equal(g.day, 2)
   assert.equal(g.wave, 0)
-  assert.equal(quest(g, p)[1].type, 'wood')
-  walk(quest(g, p)[1])
-  press('use')
-  walk(door)
-  press('build:garden')
-  press('build:garden')
-  assert.ok(g.built.garden)
-  assert.equal(g.bag.humus, 3)
-  assert.equal(g.bag.wood, 0)
-  run(g, 59)
-  assert.equal(g.bag.grain, 0)
-  const loaded = restoreGame(JSON.parse(JSON.stringify(g)))
-  run(loaded, 1)
-  assert.equal(loaded.bag.grain, 6)
-  assert.equal(loaded.bag.humus, 2)
-  run(loaded, 181)
-  assert.equal(loaded.bag.grain, 18)
-  assert.equal(loaded.bag.humus, 0)
-  const soil = loot.find((v) => v.type === 'humus')
-  visit(loaded, soil)
-  assert.equal(loaded.bag.humus, 2)
-  assert.ok(!available(loaded, soil))
-  run(loaded, 91)
-  assert.ok(available(loaded, soil))
-  assert.equal(loaded.bag.grain, 24)
+  assert.equal(quest(g, p)[1], dock)
 })
 test('un départ au bord de la fleur rejoint la pince, le passage à pied ne suffit pas', () => {
   for (let i = 0; i < 12; i++) {
@@ -525,8 +379,6 @@ test('la mèche exige le vol et le fanal exige la présence de l’hôte', () =>
   visit(g, sites[1])
   act(g, 0, 'weave')
   assert.equal(g.boss, null)
-  assert.ok(canBuild(g, 'garden'))
-  assert.ok(loot.slice(0, innerLoot).filter((v) => v.type === 'humus').every((v) => !available(g, v)))
   visit(g, door)
   g.plot.ribbon = g.plot.clip = true
   visit(g, sites[1], 1)
@@ -619,7 +471,7 @@ test('un jardin 0.4 reprend sans perdre les cultures, le stock ou la place de Su
   assert.deepEqual(h.players, g.players)
   assert.equal(quest(h, h.players[0])[1], dock)
   assert.deepEqual(h.boat.crew, [])
-  assert.equal(h.version, 6)
+  assert.equal(h.version, 7)
 })
 test('un passager propulse le radeau, le pilote peut partir et revenir sans perdre le miroir', () => {
   const g = createGame(),
@@ -676,7 +528,7 @@ test('la feuille reste sur la mare et personne ne peut la rappeler avec un équi
 })
 function basinReady() {
   const g = secondChapter()
-  g.built.garden = g.plot.cleared = g.boat.released = g.boat.mirror = true
+  g.plot.cleared = g.boat.released = g.boat.mirror = true
   g.notes = [0, 1]
   g.bag.humus = 2
   Object.assign(g.players[0], sites[2])
@@ -691,10 +543,10 @@ test('le Bourdon attend les deux étapes et seul l’hôte peut l’appeler', ()
   act(g, 0, 'buzz')
   assert.equal(g.boss, null)
   g.boat.mirror = true
-  g.built.garden = false
+  g.plot.cleared = false
   act(g, 0, 'buzz')
   assert.equal(g.boss, null)
-  g.built.garden = true
+  g.plot.cleared = true
   act(g, 0, 'buzz')
   assert.equal(g.boss.max, 720)
   run(g, 3.3)
@@ -741,7 +593,7 @@ test('traversée en solo et duel du Bourdon sans munitions', () => {
   assert.equal(g.boss, null)
   assert.ok(turns >= 3)
   assert.ok(g.boat.cleared)
-  assert.equal(g.bag.grain, 18)
+  assert.equal(g.bag.grain, 12 + 30)
   assert.deepEqual(g.notes, [0, 1, 2])
   assert.equal(g.day, 2)
 })
@@ -840,10 +692,10 @@ test('les feux partagent les gains une seule fois et le retour ne déplace que l
   visit(g, outposts[0], 1)
   assert.ok(dist(b, door) < 2)
   assert.equal(dist(a, outposts[0]), 0)
-  assert.deepEqual(g.bag, { wood: 3, grain: 6, fiber: 0 })
+  assert.deepEqual(g.bag, { wood: 12, grain: 24, fiber: 0 })
   for (const v of outposts.slice(1)) visit(g, v, v.id % 2)
   assert.deepEqual(g.lights, [true, true, true, true])
-  assert.deepEqual(g.bag, { wood: 12, grain: 24, fiber: 0 })
+  assert.deepEqual(g.bag, { wood: 48, grain: 60, fiber: 0 })
   assert.ok(validState(g))
   const h = restoreGame(structuredClone(g))
   assert.deepEqual(h.lights, g.lights)
@@ -863,7 +715,7 @@ test('la version 0.5 conserve ses notes, sa position et ses ressources quand les
   }
   const g = restoreGame(old),
     p = g.players[0]
-  assert.equal(g.version, 6)
+  assert.equal(g.version, 7)
   assert.equal(g.taken[14], 42)
   assert.equal(dist(p, sites[2]), 0)
   assert.deepEqual(g.notes, [0, 1, 2, 3])

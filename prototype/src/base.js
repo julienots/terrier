@@ -45,6 +45,8 @@ import {
 } from './plans.js'
 const { sin, cos, hypot, atan2, PI, max, min, round, floor, abs, ceil } = Math
 const TAU = PI * 2
+// Orders also come from the other phone: only the names of the tables are accepted.
+const own = Object.hasOwn
 const tenth = (v) => round(v * 10) / 10
 
 export const newBase = () => ({
@@ -309,7 +311,7 @@ export function order(g, id, what) {
     if (verb === 'shift' && !moving) return
     const k = moving ? moving.k : a[0],
       [x, z, t] = a.slice(1).map(Number)
-    if (!kinds[k] || ![x, z, t].every(Number.isFinite)) return
+    if (!own(kinds, k) || ![x, z, t].every(Number.isFinite)) return
     const X = tenth(x / 10),
       Z = tenth(z / 10),
       A = t / 100
@@ -382,14 +384,14 @@ export function order(g, id, what) {
     b.grown = g.day
     notify(g, 'Cœur ' + roman(b.heart) + '  ·  ' + heartGift(b.heart)[0], 880)
   } else if (verb === 'forge') {
-    if (!gear[a[0]] || canForge(g, a[0])) return
+    if (!own(gear, a[0]) || canForge(g, a[0])) return
     pay(g, gearPrice(a[0], b.gear[a[0]] + 1))
     b.gear[a[0]]++
     tally(g, 'forge')
     notify(g, gear[a[0]].name + '  ·  niveau ' + b.gear[a[0]], 784)
   } else if (verb === 'learn') {
     const rank = b.perks[a[0]] || 0
-    if (!perks[a[0]] || rank >= perkMax || !pay(g, { shard: perkPrice(rank) })) return
+    if (!own(perks, a[0]) || rank >= perkMax || !pay(g, { shard: perkPrice(rank) })) return
     b.perks[a[0]] = rank + 1
     notify(g, perks[a[0]].name + '  ·  rang ' + (rank + 1), 988)
   } else if (verb === 'job') {
@@ -398,7 +400,7 @@ export function order(g, id, what) {
     const now = b.jobs[a[0]] || 0
     if (n > 0 ? busy(g) < hands(g) : now > 0) b.jobs[a[0]] = now + n
   } else if (verb === 'hire') {
-    if (!troops[a[0]] || b.guards.length >= barracks(g)) return
+    if (!own(troops, a[0]) || b.guards.length >= barracks(g)) return
     if (!pay(g, troopPrice(a[0], b.guards.length))) return
     const t = { i: b.next++, k: a[0], x: door.x, z: door.z + 1.6, a: 0, hp: 0, c: 0, s: 'idle' }
     t.hp = guardMax(g, t)

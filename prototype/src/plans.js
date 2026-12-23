@@ -59,12 +59,14 @@ for (const o of Object.values(kinds)) {
   o.max = (h) => most(min(h, 14))
 }
 const decor = (k) => kinds[k].group === 'decor'
+// Steep up to the tenth level, gentle afterwards: the camp keeps growing for hundreds of days.
+const slope = (steep, gentle, n) => steep ** min(n, 9) * gentle ** max(0, n - 9)
 export const steps = (k) => (decor(k) ? 1 : 99)
 export function price(k, l = 1) {
   const o = kinds[k],
     out = {}
-  for (const [g, n] of Object.entries(o.price)) out[g] = round(n * 1.5 ** (l - 1))
-  for (const [from, g, n] of o.rare || []) if (l >= from) out[g] = (out[g] || 0) + round(n * 1.36 ** (l - from))
+  for (const [g, n] of Object.entries(o.price)) out[g] = round(n * slope(1.5, 1.19, l - 1))
+  for (const [from, g, n] of o.rare || []) if (l >= from) out[g] = (out[g] || 0) + round(n * slope(1.36, 1.17, l - from))
   return out
 }
 export const buildTime = (k, l) => (decor(k) ? 2 : min(75, 3 + (k === 'wall' ? 1.6 : 5) * l))
@@ -73,7 +75,7 @@ export const health = (k, l) => round(up(kinds[k].hp, 1.32, l))
 
 /* ---------- What a level is worth ---------- */
 export const effect = {
-  store: (l) => round(45 * l ** 1.42),
+  store: (l) => round(45 * min(l, 13) ** 1.42 * 1.18 ** max(0, l - 13)),
   hearth: (l) => 10 * l,
   nest: (l) => 1 + floor((l + 1) / 2),
   barrack: (l) => 1 + floor((l + 1) / 2),
@@ -152,8 +154,8 @@ export const gear = {
 }
 export function gearPrice(k, l) {
   const out = {}
-  for (const [g, n] of Object.entries(gear[k].price)) out[g] = round(n * 1.52 ** (l - 2) * 1.4)
-  for (const [from, g, n] of gear[k].rare) if (l >= from) out[g] = (out[g] || 0) + round(n * 1.38 ** (l - from))
+  for (const [g, n] of Object.entries(gear[k].price)) out[g] = round(n * slope(1.52, 1.19, l - 2) * 1.4)
+  for (const [from, g, n] of gear[k].rare) if (l >= from) out[g] = (out[g] || 0) + round(n * slope(1.38, 1.17, l - from))
   return out
 }
 export const might = (k, l) => (k === 'needle' ? 1.17 : 1.16) ** (l - 1)
@@ -207,8 +209,12 @@ export const chiefs = [
   ['wasp', 'La Guêpe mère', 2.4, 15],
   ['pede', 'Cent-Anneaux', 1.7, 5],
 ]
-export const toughness = (t) => 1.1 ** (t - 1)
+export const toughness = (t) => slope2(1.1, 1.055, t)
 export const ferocity = (t) => 1.042 ** (t - 1)
+// After the thirty-eighth degree the camp has all its pieces: the beasts harden at the pace of the levels.
+function slope2(steep, gentle, t) {
+  return steep ** (min(t, 38) - 1) * gentle ** max(0, t - 38)
+}
 export const budget = (t) => 5 + 2.2 * t ** 0.95
 export const waves = (t) => 2 + min(3, floor(t / 6))
 export const lanesFor = (t) => (t < 4 ? 1 : t < 11 ? 2 : t < 24 ? 3 : 4)
