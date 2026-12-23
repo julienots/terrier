@@ -22,7 +22,7 @@ import { protectedByShell } from './guardian.js'
 const hue = (c) => '#' + c.toString(16).padStart(6, '0')
 const tabs = (now, list) =>
   '<div class="tabs">' + list.map(([cmd, name]) => `<button data-cmd="${cmd}" class="${cmd === now ? 'on' : ''}">${name}</button>`).join('') + '</div>'
-export const books = (now) => tabs(now, [['journal', 'La souche'], ['lands', 'Les huit terres']])
+export const books = (now) => tabs(now, [['journal', 'Le jardin'], ['lands', 'Les huit terres']])
 /* The long quest: every land with its state, what to do next and what it gives. */
 export function landbook(g, id, button) {
   const s = g.saga,
@@ -114,7 +114,7 @@ export function journal(g, id, button) {
     [
       'sword',
       'Repousser le siège',
-      g.wins ? 'La souche a tenu.' : 'À la souche, passe à la nuit et protège la porte jusqu’à l’aube.',
+      g.wins ? 'La souche a tenu.' : 'Bâtis une palissade et une tourelle avant le soir, puis tiens jusqu’à l’aube.',
       !!g.wins,
     ],
     [
@@ -122,7 +122,7 @@ export function journal(g, id, button) {
       'Améliorer le Cœur',
       heart
         ? 'Les fleurs orange te propulsent dans les airs.'
-        : 'Établi, 12 bois et 10 fibres. Seul l’hôte peut lancer les travaux.',
+        : 'Tiens une nuit, réunis 40 bois et 24 fibres, puis ouvre le camp.',
       !!heart,
     ],
     [
@@ -144,12 +144,6 @@ export function journal(g, id, button) {
       g.plot.cleared,
     ],
     [
-      'grain',
-      'Cultiver la souche',
-      'Construis le potager avec 4 bois et 2 humus. Chaque minute, 1 humus donne 6 graines.',
-      g.built.garden,
-    ],
-    [
       'boat',
       'Libérer la feuille-radeau',
       'Sur le ponton à l’ouest de la mare, relève l’anse et monte à bord.',
@@ -164,7 +158,7 @@ export function journal(g, id, button) {
     [
       'sword',
       'Éblouir le Bourdon noir',
-      'À la soucoupe, lance le duel après la construction du potager. Esquive trois piqués, tourne le miroir et attaque.',
+      'À la soucoupe, lance le duel avec le miroir. Esquive trois piqués, tourne le miroir et attaque.',
       g.boat.cleared,
     ],
     [
@@ -184,12 +178,12 @@ export function journal(g, id, button) {
       g.notes.length === 7,
     ],
   ]
-  if (heart) tasks.splice(0, g.boat.cleared ? 11 : g.built.garden ? 8 : 4)
+  if (heart) tasks.splice(0, g.boat.cleared ? 10 : g.plot.cleared ? 7 : 4)
   const current = tasks.findIndex((t) => !t[3])
   return (
     books('journal') +
     `<div class="logbook"><div class="paper">
-   <p>${g.built.garden ? (g.boat.cleared ? 'Au-delà des grands arbres, quatre feux balisent le chemin de la souche.' : 'Le miroir de la soucoupe dérive sur un bouchon. Ramène-le pour réveiller la mare.') : heart ? (g.plot.cleared ? '« Ne laisse pas sécher les mèches. » La note du potager résonne à nouveau.' : 'La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
+   <p>${g.plot.cleared ? (g.boat.cleared ? 'Au-delà des grands arbres, quatre feux balisent le chemin de la souche.' : 'Le miroir de la soucoupe dérive sur un bouchon. Ramène-le pour réveiller la mare.') : heart ? ('La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
    <ol>${tasks.map(([pic, title, info, done], i) => `<li class="${done ? 'done' : i === current ? 'active' : ''}"><span>${done ? '✓' : icon(pic)}</span><div><b>${title}</b><small>${info}</small></div></li>`).join('')}</ol>
    </div><div class="book-actions">` +
     (current === -1
@@ -242,11 +236,11 @@ export function lanternText(g, id, button) {
 }
 
 export function basinText(g, id, button) {
-  if (!g.built.garden || !g.boat.mirror)
+  if (!g.plot.cleared || !g.boat.mirror)
     return (
       '<p>' +
-      (!g.built.garden
-        ? 'Après la Fileuse, construis ton potager à la souche pour défier le Bourdon noir.'
+      (!g.plot.cleared
+        ? 'Bats d’abord la Fileuse, au Potager penché.'
         : 'Va au ponton à l’ouest de la mare. Monte sur la feuille et récupère le miroir du bouchon flottant.') +
       '</p>' +
       button('track', 'Suivre la quête', true) +

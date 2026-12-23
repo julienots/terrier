@@ -12,6 +12,7 @@ import { makeScenery, launcherMaterial } from './scenery.js'
 import { makeSagaView } from './sagaview.js'
 import { makeFx } from './fx.js'
 import { makeFort } from './fort.js'
+import { makePortraits } from './portrait.js'
 import { treasure } from './pieces.js'
 import { fox } from './fox.js'
 import { mount, saddle } from './creatures.js'
@@ -752,6 +753,7 @@ export async function makeView(canvas, tell = async () => {}) {
     veil: (r, g, b, a) => post.look.veil.value.set(r, g, b, a),
     avatars,
     fort,
+    picture: makePortraits(renderer),
     get quality() {
       return quality
     },

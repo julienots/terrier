@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#183c30">
 <link rel="icon" href="data:,">
-<title>Terrier · La Ronce</title>
+<title>Terrier</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -18,13 +18,13 @@
   <div class="logo">
     <svg viewBox="0 0 108 78" class="sprout"><path fill="#679834" stroke="#384c21" stroke-width="4" d="M56 71Q85 61 98 12Q50 12 56 71M53 62Q20 59 7 28Q51 22 53 62"/><path fill="#b9d656" d="M57 63Q60 18 95 15Q85 38 57 63M49 58Q42 29 13 30Z"/><path stroke="#304323" stroke-width="4" fill="none" stroke-linecap="round" d="M51 76Q57 53 81 30M53 68Q48 52 28 41"/></svg>
     <h1>Terrier</h1>
-    <div class="tag"><i></i>La Ronce<i></i></div>
+    <div class="tag"><i></i>Grandir<i></i></div>
   </div>
   <div id="play-menu">
     <button id="play" class="gold" data-icon="play">Jouer</button>
     <button id="join" data-icon="duo">Rejoindre</button>
   </div>
-  <div id="version">v1.0</div>
+  <div id="version">v2.0</div>
 </main>
 <section id="hud" hidden>
   <div id="vitals">
@@ -41,7 +41,8 @@
     <button id="pause" class="round" data-icon="pause" aria-label="Pause"></button>
   </div>
   <button id="mate" hidden aria-label="Repérer mon partenaire"><span data-icon="compass"></span><div><b></b><div class="bar"><i></i></div></div></button>
-  <div id="stocks"><span data-icon="wood"></span><b id="wood"></b><span data-icon="fiber"></span><b id="fiber"></b><span data-icon="grain"></span><b id="grain"></b></div>
+  <button id="stocks" aria-label="Réserve et sac"><span data-ware="wood"></span><b id="wood"></b><span data-ware="fiber"></span><b id="fiber"></b><span data-ware="grain"></span><b id="grain"></b><span data-icon="sack"></span><div class="bar"><i id="fill"></i></div><b id="carried"></b></button>
+  <button id="siege" hidden aria-label="État du siège"><div><b></b><span></span></div><div class="bar"><i></i></div><small></small></button>
   <button id="goal"><span data-icon="compass" id="pointer"></span><b></b><small></small></button>
   <div id="guardian" hidden><div><b>La Baveuse</b><span></span></div><div class="bar"><i></i></div><small></small></div>
   <div id="target" hidden></div>
@@ -53,9 +54,13 @@
     <button class="round" data-icon="jump" id="leap" aria-label="Sauter" hidden></button>
     <button class="round" data-icon="beetle" id="ride" aria-label="Monture" hidden></button>
     <button class="round" id="attack" data-icon="sword" aria-label="Attaque"></button>
+    <button class="round" id="hammer" data-icon="hammer" aria-label="Le camp" hidden></button>
+    <button class="round" id="recall" data-icon="homeward" aria-label="Rentrer à la souche" hidden></button>
+    <button class="round" id="eat" data-icon="meal" aria-label="Manger" hidden><b></b></button>
     <button class="round gold" id="use"><span id="action"></span><b id="verb"></b></button>
   </div>
-  <div id="tutorial">ZQSD / WASD &nbsp;·&nbsp; Glisser pour regarder &nbsp;·&nbsp; E Agir &nbsp;·&nbsp; F Frapper &nbsp;·&nbsp; J Carnet</div>
+  <div id="plan"><button class="round" id="plan-stop" data-icon="close" aria-label="Annuler"></button><button class="round" id="plan-left" data-icon="turnback" aria-label="Tourner à gauche"></button><div><b></b><small></small></div><button class="round" id="plan-right" data-icon="turn" aria-label="Tourner à droite"></button><button class="round gold" id="plan-ok" data-icon="check" aria-label="Poser"></button></div>
+  <div id="tutorial">ZQSD / WASD &nbsp;·&nbsp; Glisser pour regarder &nbsp;·&nbsp; E Agir &nbsp;·&nbsp; F Frapper &nbsp;·&nbsp; B Camp &nbsp;·&nbsp; J Carnet</div>
   <div id="hurt"></div>
 </section>
 <section id="photo" aria-label="Mode photo" hidden>
@@ -67,6 +72,7 @@
  <button class="round" id="close" aria-label="Fermer" data-icon="close"></button>
  <h2 id="heading"></h2>
  <div id="content"></div>
+ <div id="whisper" role="status"></div>
 </section></div>
 <section id="film" hidden aria-live="polite"><p></p><button id="skip">Passer</button></section>
 <section id="credits" hidden><div></div><button id="uncredit" class="gold">Continuer à explorer</button></section>

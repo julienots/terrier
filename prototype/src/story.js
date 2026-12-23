@@ -8,13 +8,14 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const lore = [
-  'Un renard, une aiguille, un jardin grand comme un pays.',
-  'La Ronce dort le jour. La nuit, elle anime les épines.',
-  'Suis les fanaux : chaque feu allumé ouvre une route.',
-  'Trois racines nourrissent chaque Cœur. Commence par elles.',
-  'Saute l’onde, sors des cercles, puis frappe le Cœur ouvert.',
-  'La rosée se cache en hauteur. Lève la tête.',
-  'Les fleurs orange lancent les renards plus haut que les arbres.',
+  'Une souche, deux renards, et tout un pays pour se servir.',
+  'Le jour, on ramasse. Le soir, on rentre. La nuit, on tient.',
+  'Reste près d’un chantier : il avance deux fois plus vite.',
+  'La lune rouge revient toutes les cinq nuits, avec une grande bête.',
+  'Une tourelle derrière une palissade en vaut trois devant.',
+  'Les porteurs travaillent même quand tu explores au loin.',
+  'Chaque terre cache une matière que les autres n’ont pas.',
+  'Un renard à terre ? Reste à côté de lui, il se relève.',
 ]
 /* Studio logo first, then a true progress bar, then one touch. */
 export async function boot({ load, touched, failed }) {
@@ -77,9 +78,9 @@ const pan = (a, b, fov = 40, blur = 0.7) => (k) => ({
 const smooth = (k) => k * k * (3 - 2 * k)
 export const prologue = [
   { text: 'Un soir d’octobre, le jardinier a posé ses outils et n’est jamais revenu.', time: 5.4, shot: () => pan([15, 7.5, 23, -3, 3, 0], [8, 4.2, 15, -3, 3.2, 0]) },
-  { text: 'Au fond du domaine, la vieille citerne s’est fendue. Une encre noire est remontée par les racines. Ici, on l’appelle la Ronce.', time: 7.2, shot: () => pan([1.9, 0.8, 7.8, -1.6, 0.8, 1.5], [3.6, 2.9, 9, -2.4, 3, 0]) },
+  { text: 'Depuis, chaque nuit, la Ronce sort des bois. Elle vient pour cette souche, la dernière lampe encore allumée.', time: 7, shot: () => pan([1.9, 0.8, 7.8, -1.6, 0.8, 1.5], [3.6, 2.9, 9, -2.4, 3, 0]) },
   {
-    text: 'Sureau n’est pas plus haut qu’une botte. Mais il a une aiguille, et tout un pays à reprendre.',
+    text: 'Alors on ramasse le jour, on bâtit le soir, et on tient la nuit. Un anneau de plus, puis un autre.',
     time: 6.4,
     shot: (g) => {
       const p = g.players[0],
@@ -151,7 +152,7 @@ export async function tell(shots, view, game) {
 export async function credits(game, view) {
   const n = game.saga.dew.length
   const roll = $('#credits > div')
-  roll.innerHTML = `<h2>Terrier</h2><p>La Ronce est vaincue. Jour ${game.day}.</p>
+  roll.innerHTML = `<h2>Terrier</h2><p>La Ronce mère est tombée. Jour ${game.day}. Souche au Cœur ${game.base.heart}.</p>
   <p>${n === 64 ? 'Les soixante-quatre rosées sont réunies.' : n + ' rosées sur 64. Les autres brillent encore quelque part.'}</p>
   <h3>Un jeu de</h3><p>Super Essence Studio</p>
   <h3>Conception</h3><p>Le développeur, et ses renards</p>

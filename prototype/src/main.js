@@ -1,7 +1,7 @@
 import { interpolateDuo, openChannel } from './duo.js'
 import { journal, bellText, lanternText, basinText, tip, atlas, estate, landbook, books } from './journal.js'
 import { makeView } from './view.js'
-import { icon } from './icons.js'
+import { icon, ware } from './icons.js'
 import { Vector3 } from 'three'
 import { makeAudio } from './audio.js'
 import { drawChart } from './chart.js'
@@ -17,8 +17,6 @@ import {
   cork,
   crossing,
   quest,
-  maxHealth,
-  totalWaves,
   valves,
   springs,
   packet,
@@ -30,10 +28,11 @@ import {
   dist,
   isNear,
   isNight,
-  stock,
-  plans,
-  canBuild,
 } from './world.js'
+import { atHome, load, packRoom, cap, heartMax, canRecall, canEat, lanes, fromWhere, nextStep, roman } from './base.js'
+import { kinds, price, redNight } from './plans.js'
+import { campMenu, sheet, sackText, waiting, names, chips } from './basemenu.js'
+import { makePlacing } from './placing.js'
 const $ = (q) => document.querySelector(q)
 const show = (q, v) => ($(q).hidden = !v)
 const label = (q, text) => {
@@ -41,12 +40,13 @@ const label = (q, text) => {
 }
 for (const node of document.querySelectorAll('[data-icon]'))
   node.insertAdjacentHTML('afterbegin', icon(node.dataset.icon))
+for (const node of document.querySelectorAll('[data-ware]')) node.innerHTML = ware(node.dataset.ware)
 const button = (id, text, gold = false) =>
   '<button data-cmd="' + id + '" class="' + (gold ? 'gold' : '') + '">' + text + '</button>'
 const android = location.href === 'file:///android_asset/Terrier.html' && !!window.TerrierAndroid
 if (android) {
   show('#full', false)
-  label('#version', 'v1.0 · Android')
+  label('#version', 'v2.0 · Android')
   $('#join').innerHTML = icon('duo') + 'Duo Wi-Fi'
 }
 const online = android || /^https?:$/.test(location.protocol)
@@ -125,7 +125,7 @@ function listen(dt) {
       heart: f ? 1 : heart * 0.8,
       ink: f ? 1 : heart,
       land: land ? land.id : -1,
-      fight: f?.kind === 'mother' ? 2 : f || game.boss || (isNight(game) && !far && game.enemies.length > 2) ? 1 : 0,
+      fight: f?.kind === 'mother' ? 2 : f || game.boss || (isNight(game) && !far && game.enemies.some((e) => !e.wild)) ? 1 : 0,
       threat: game.enemies.some((e) => dist(e, p) < 20) ? 1 : 0,
       notes: game.notes.length,
       paused: !!dialog,
@@ -155,6 +155,7 @@ function panel(key, title, html, wide = false) {
   label('#heading', title)
   $('#content').innerHTML = html
   $('#panel').classList.toggle('wide', wide)
+  $('#panel').classList.remove('book')
   show('#shade', true)
   $('#panel').scrollTop = 0
 }
@@ -387,76 +388,117 @@ function controls() {
     `<p>Déplace-toi avec le joystick ou les touches ZQSD, WASD ou les flèches. Pousse le joystick jusqu’au bord ou maintiens R en avançant pour sprinter. Fais glisser le décor pour tourner la caméra.</p>
  <p><b>E</b> pour utiliser le bouton doré, <b>Espace</b> pour sauter, <b>F</b> pour frapper ou tirer une graine à distance et <b>Maj</b> pour esquiver.</p>
  <p><b>C</b> active le mode photo. Glisse pour tourner autour de ton renard et touche Photo pour enregistrer l’image.</p>
- <p><b>V</b> appelle le scarabée une fois la Prairie libérée. <b>J</b> ouvre le carnet et <b>M</b> la carte. Touche l’objectif pour réorienter la vue. Approche de la porte turquoise pour construire et faire tomber la nuit. Trouve les sept notes pour doubler tes dégâts au contact.</p>` +
+ <p><b>V</b> appelle le scarabée une fois la Prairie libérée. <b>J</b> ouvre le carnet et <b>M</b> la carte. Touche l’objectif pour réorienter la vue. Trouve les sept notes pour doubler tes dégâts au contact.</p>
+ <p><b>B</b> ou le marteau ouvre le camp. En posant une pièce : <b>T</b> et <b>G</b> la tournent, <b>E</b> la pose, <b>Échap</b> annule. Garde le bouton doré enfoncé pour ramasser en marchant. <b>X</b> mange deux champignons.</p>` +
       button('back', 'Compris', true),
   )
 }
-function baseMenu() {
-  const offset = dialog === 'base' ? $('#panel').scrollTop : 0
-  const featured = game.built.heart ? 'garden' : 'heart'
-  const cards = plans
-    .filter((plan) => plan.id !== 'garden' || game.built.heart)
-    .sort(
-      (a, b) => Number(b.id === featured && game.purified) - Number(a.id === featured && game.purified),
-    )
-    .map((plan) => {
-      const reason = canBuild(game, plan.id) || (id && plan.id === 'heart' ? 'Hôte requis' : ''),
-        cost = Object.entries(plan.price)
-          .map(([k, n]) => n + ' ' + stock[k][0].toLowerCase())
-          .join(' · ')
-      return (
-        '<div class="row"><div><b>' +
-        plan.name +
-        '</b><small>' +
-        plan.info +
-        '</small>' +
-        cost +
-        '</div><button ' +
-        (reason ? 'disabled' : 'class="gold"') +
-        ' data-cmd="build:' +
-        plan.id +
-        '">' +
-        (reason || 'Construire') +
-        '</button></div>'
-      )
-    })
-    .join('')
-  panel(
-    'base',
-    'La souche',
-    '<p>Cœur ' +
-      game.hp +
-      '/' +
-      maxHealth(game) +
-      '  ·  Bois ' +
-      game.bag.wood +
-      '  ·  Fibres ' +
-      game.bag.fiber +
-      '  ·  Graines ' +
-      game.bag.grain +
-      (game.plot.cleared ? '  ·  Humus ' + game.bag.humus : '') +
-      (game.built.garden
-        ? game.bag.humus
-          ? '  ·  Récolte dans ' + Math.ceil(60 - game.plot.growth) + ' s'
-          : '  ·  Humus épuisé'
-        : '') +
-      '</p>' +
-      (game.built.heart
-        ? '<p class="hint">Cœur II · Double saut pour planer, fleurs orange pour décoller.</p>'
-        : '') +
-      cards +
-      (!id && !isNight(game) ? button('night', 'Passer à la nuit', true) : '') +
-      button('back', 'Retour'),
-    true,
-  )
-  $('#panel').scrollTop = offset
+/* ---- the book of the camp ---- */
+let leaf = 'souche',
+  opened = 0,
+  drawn = ''
+// Pictures are taken one by one, so that the book opens at once even on a slow phone.
+let album = 0
+function pictures() {
+  cancelAnimationFrame(album)
+  const next = () => {
+    const img = document.querySelector('#content img[data-pic]:not([src])')
+    if (!img) return
+    const [k, l] = img.dataset.pic.split(':')
+    img.src = view.picture(k, +l)
+    album = requestAnimationFrame(next)
+  }
+  // The first ones are ready before the page shows.
+  for (const img of [...document.querySelectorAll('#content img[data-pic]:not([src])')].slice(0, 4)) img.src = view.picture(img.dataset.pic.split(':')[0], +img.dataset.pic.split(':')[1])
+  album = requestAnimationFrame(next)
+}
+function book(key, title, html) {
+  const again = dialog === key,
+    top = again ? $('#panel').scrollTop : 0
+  if (again && html === drawn) return
+  drawn = html
+  if (again) $('#content').innerHTML = html
+  else panel(key, title, html, true)
+  $('#panel').classList.add('book')
+  label('#heading', title)
+  pictures()
+  $('#panel').scrollTop = top
+}
+function baseMenu(page = leaf) {
+  if (page !== leaf) {
+    leaf = page
+    if (dialog === 'base') $('#panel').scrollTop = 0
+  }
+  book('base', leaf === 'souche' ? 'La souche' : names[leaf], campMenu(game, id, leaf))
+}
+function pieceMenu(k = opened) {
+  opened = k
+  const v = game.base.items.find((o) => o.i === k)
+  if (!v) return close()
+  book('piece', kinds[v.k].name + (kinds[v.k].group === 'decor' ? '' : ' · niveau ' + v.l), sheet(game, id, v))
+}
+const reread = () => (dialog === 'base' ? baseMenu() : dialog === 'piece' ? pieceMenu() : 0)
+// An order from the book: played here by the host, sent by the guest, then the page is drawn again.
+function give(what) {
+  const before = game.signal
+  command(what)
+  if (!id) {
+    save()
+    if (game.signal !== before) {
+      lastSignal = game.signal
+      playTone(game.last.tone || 440)
+      if (dialog) whisper(game.last.msg)
+    }
+    reread()
+  }
+}
+function whisper(text) {
+  const w = $('#whisper')
+  w.textContent = text
+  w.classList.remove('on')
+  void w.offsetWidth
+  w.classList.add('on')
+}
+/* ---- a piece in the paw ---- */
+const placing = makePlacing()
+let sightline = null
+function beginPlacing(k, v = null) {
+  close()
+  placing.start(k, v)
+  sightline = pitch
+  pitch = Math.max(pitch, 0.42)
+  $('#hud').classList.add('placing')
+  $('#plan .cost')?.remove()
+  $('#plan > div').insertAdjacentHTML('beforeend', v ? '' : chips(game, price(k, 1)))
+  label('#plan b', kinds[k].name)
+}
+function endPlacing() {
+  if (!placing.on) return
+  placing.stop()
+  view.fort.plan = null
+  if (sightline !== null) pitch = sightline
+  $('#hud').classList.remove('placing')
+}
+function layDown() {
+  if (!placing.on) return
+  if (!placing.ok) {
+    playTone(147)
+    $('#plan').animate([{ translate: '0' }, { translate: '-7px' }, { translate: '7px' }, { translate: '0' }], { duration: 190 })
+    return
+  }
+  give(placing.order())
+  if (!placing.again(game)) endPlacing()
+  else {
+    $('#plan .cost')?.remove()
+    $('#plan > div').insertAdjacentHTML('beforeend', chips(game, price(placing.k, 1)))
+  }
 }
 function journalMenu() {
   panel(
     'journal',
     game.boat.cleared
       ? 'Les quatre feux'
-      : game.built.garden
+      : game.plot.cleared
         ? 'Le miroir de la mare'
         : game.built.heart
           ? 'Les fils du potager'
@@ -663,7 +705,7 @@ function connect(joinCode) {
         notify(game, 'Brume est partie')
         if (dialog === 'party') partyMenu()
       }
-      if (m.type === 'state' && joinCode && m.game?.version === 6) {
+      if (m.type === 'state' && joinCode && m.game?.version === 7) {
         if (guide && guide === game?.boat) guide = m.game.boat
         const now = performance.now()
         previousFrame = connecting || now - receivedAt > 170 ? null : game
@@ -682,7 +724,7 @@ function connect(joinCode) {
       }
       if (m.type === 'action' && game.duo) {
         act(game, 1, m.what)
-        if (dialog === 'base') baseMenu()
+        reread()
       }
     },
     failure,
@@ -719,7 +761,11 @@ function command(what) {
 }
 function use() {
   const choice = invite(game, id)
-  if (choice[0] === 'base') baseMenu()
+  if (choice[0] === 'base') baseMenu('souche')
+  else if (choice[0] === 'piece') {
+    drawn = ''
+    pieceMenu(choice[2])
+  }
   else if (choice[0] === 'camp') {
     command('use')
     worldMenu()
@@ -770,9 +816,26 @@ async function finaleOnly() {
   show('#hud', playing)
 }
 $('#content').onclick = (e) => {
-  const cmd = e.target.closest('button')?.dataset.cmd
-  if (!cmd) return
+  const btn = e.target.closest('button'),
+    cmd = btn?.dataset.cmd
+  if (!btn) return
   audio.call('ui')
+  if (btn.dataset.order) return give(btn.dataset.order)
+  if (btn.dataset.leaf) return (dialog === 'base' ? 0 : (drawn = ''), baseMenu(btn.dataset.leaf))
+  if (btn.dataset.place) return beginPlacing(btn.dataset.place)
+  if (btn.dataset.shift) return beginPlacing(game.base.items.find((v) => v.i === +btn.dataset.shift)?.k, game.base.items.find((v) => v.i === +btn.dataset.shift))
+  if (btn.dataset.scrap) {
+    // Taking a piece apart asks once more, on the same button.
+    if (btn.classList.contains('sure')) {
+      give('scrap:' + btn.dataset.scrap)
+      if (id) close()
+    } else {
+      btn.classList.add('sure')
+      btn.textContent = 'Confirmer ?'
+    }
+    return
+  }
+  if (!cmd) return
   if (cmd === 'photo') enterPhoto()
   if (cmd === 'graphics') graphics()
   if (cmd === 'pause') pauseMenu()
@@ -878,7 +941,7 @@ $('#content').onclick = (e) => {
     panel(
       'reset',
       'Nouveau jardin',
-      '<p>La sauvegarde locale sera remplacée, y compris les constructions, les sept notes et les terres libérées.</p>' +
+      '<p>La sauvegarde locale sera remplacée, avec la souche, le camp et les terres libérées.</p>' +
         button('back', 'Annuler', true) +
         button('confirm', 'Recommencer'),
     )
@@ -900,26 +963,13 @@ $('#content').onclick = (e) => {
   if (cmd === 'night') {
     command('night')
     guide = null
-    yaw = Math.PI
-    pitch = 0.42
     close()
-  }
-  if (cmd.startsWith('build:')) {
-    command(cmd)
-    if (id) close()
-    else {
-      save()
-      if (cmd === 'build:heart' && game.built.heart) {
-        tracking = true
-        panel(
-          'bloom',
-          'Le Cœur fleurit',
-          '<p>La souche passe à 400 PV. Les volets se déploient et la samare est prête.</p><div class="paper"><p>Sur une fleur orange, touche Décoller pour prendre de la hauteur. Ailleurs, saute puis touche Planer. Le prochain siège aura trois vagues.</p></div>' +
-            button('track', 'Vers le Potager penché', true),
-        )
-      } else baseMenu()
+    if (!game.base.rest) {
+      yaw = lanes(game)[0] + Math.PI
+      pitch = 0.3
     }
   }
+  if (cmd === 'camp') baseMenu('souche')
 }
 $('#play').onclick = () => start()
 $('#join').onclick = joinMenu
@@ -937,6 +987,18 @@ $('#mate').onclick = () => {
 }
 $('#full').onclick = fullscreen
 $('.audio').onclick = soundToggle
+$('#hammer').onclick = () => baseMenu(leaf)
+$('#stocks').onclick = () => (atHome(game, game.players[id]) ? baseMenu('souche') : panel('sack', 'Ton sac', sackText(game, id), true))
+$('#eat').onclick = () => give('eat')
+$('#recall').onclick = () => {
+  give('recall')
+  guide = null
+}
+$('#siege').onclick = () => (game.enemies.some((e) => !e.wild) ? focusOn(nextStep(game, game.players[id])[1]) : focusOn(game.base.flag))
+$('#plan-stop').onclick = endPlacing
+$('#plan-left').onclick = () => placing.rotate(1)
+$('#plan-right').onclick = () => placing.rotate(-1)
+$('#plan-ok').onclick = layDown
 $('#goal').onclick = () => focusOn(destination()[1])
 const openMap = () => (outside(game.players[id]) || game.built.heart ? worldMenu() : mapMenu())
 const openBook = () => (outside(game.players[id]) || game.lights.every(Boolean) ? landsMenu() : journalMenu())
@@ -956,6 +1018,7 @@ let fast = false,
   nextAttack = 0
 function resetInput() {
   keys.clear()
+  picking = false
   joy = [0, 0]
   fast = false
   stick = null
@@ -974,16 +1037,23 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape' || e.code === 'KeyC') leavePhoto()
     return
   }
+  if (placing.on) {
+    const act = { Escape: endPlacing, KeyE: layDown, Enter: layDown, KeyT: () => placing.rotate(1), KeyG: () => placing.rotate(-1) }[e.code]
+    if (act) return act()
+  }
   if (e.code === 'Escape') {
     dialog ? close() : pauseMenu()
     return
   }
   if (dialog) {
-    if ((e.code === 'KeyM' && dialog === 'map') || (e.code === 'KeyJ' && (dialog === 'journal' || dialog === 'lands'))) close()
+    if ((e.code === 'KeyM' && dialog === 'map') || (e.code === 'KeyJ' && (dialog === 'journal' || dialog === 'lands')) || (e.code === 'KeyB' && dialog === 'base')) close()
     return
   }
   keys.add(e.code)
-  if (e.code === 'KeyE') use()
+  if (e.code === 'KeyE') {
+    nextPick = performance.now() + 320
+    use()
+  }
   if (e.code === 'Space') {
     e.preventDefault()
     command('jump')
@@ -992,6 +1062,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') enterPhoto()
   if (e.code === 'KeyM') openMap()
   if (e.code === 'KeyJ') openBook()
+  if (e.code === 'KeyB') baseMenu(leaf)
+  if (e.code === 'KeyX') give('eat')
   if (e.code === 'KeyV') command('ride')
   if (e.code === 'KeyP') command('ping')
 })
@@ -1008,6 +1080,7 @@ if (android) {
   window.terrierBack = () => {
     if (photo) leavePhoto()
     else if (dialog) close()
+    else if (placing.on) endPlacing()
     else if (playing) pauseMenu()
     else return false
     return true
@@ -1060,7 +1133,17 @@ $('#attack').onpointerdown = (e) => {
 $('#attack').onlostpointercapture = () => {
   held = false
 }
+// Keep the thumb on the gold button to pick up everything on the way.
+let picking = false,
+  nextPick = 0
+$('#use').onpointerdown = (e) => {
+  e.currentTarget.setPointerCapture(e.pointerId)
+  picking = true
+  nextPick = performance.now() + 320
+}
+$('#use').onlostpointercapture = () => (picking = false)
 $('#use').onclick = use
+window.addEventListener('wheel', (e) => placing.on && placing.rotate(Math.sign(e.deltaY)), { passive: true })
 $('#dodge').onclick = () => command('dodge')
 $('#leap').onclick = () => command('jump')
 $('#ride').onclick = () => command('ride')
@@ -1097,7 +1180,7 @@ function destination() {
   const p = game.players[id]
   if (guide && isNear(p, guide, springs.includes(guide) ? 1.5 : 1.8)) guide = null
   if (game.boat.crew.includes(id)) {
-    if (!game.boat.mirror || (game.built.garden && !game.boat.cleared)) return crossing(game, p)
+    if (!game.boat.mirror || !game.boat.cleared) return crossing(game, p)
     return ['Ponton', dock]
   }
   if (game.ping && game.duo && game.ping.id !== id) return ['Signal du duo', game.ping]
@@ -1164,6 +1247,56 @@ function omen(f, p) {
 }
 let keyBefore = '',
   inHunt = false
+// The part of the screen that belongs to the camp: goods or sack, siege, meals, way home.
+let packed = -1,
+  waveSeen = ''
+function camp(p, night, f) {
+  const near = atHome(game, p),
+    b = game.base,
+    calm = !game.boss && !f && !placing.on
+  $('#stocks').classList.toggle('out', !near)
+  if (near) for (const k of ['wood', 'fiber', 'grain']) {
+    label('#' + k, game.bag[k])
+    $('#' + k).classList.toggle('full', game.bag[k] >= cap(game))
+  }
+  else {
+    const n = load(p),
+      most = packRoom(game)
+    label('#carried', n + '/' + most)
+    $('#fill').style.width = Math.min(100, (100 * n) / most) + '%'
+    $('#stocks').classList.toggle('heavy', n >= most)
+    if (packed >= 0 && n > packed) $('#stocks').animate([{ scale: 1.12 }, { scale: 1 }], { duration: 220 })
+    packed = n
+  }
+  show('#hammer', near && calm)
+  $('#hammer').classList.toggle('spark', near && waiting(game))
+  show('#recall', !near && calm && canRecall(game, id))
+  show('#eat', canEat(game, id) && !placing.on)
+  label('#eat b', Math.floor((game.bag.shroom || 0) / 2))
+  const siege = night && !b.rest && !game.boss && !f
+  show('#siege', siege)
+  $('#hud').classList.toggle('besieged', siege)
+  if (siege) {
+    const left = game.enemies.filter((e) => !e.wild).length + b.queue.length
+    $('#siege .bar i').style.width = (100 * game.hp) / heartMax(game) + '%'
+    $('#siege').classList.toggle('weak', game.hp < heartMax(game) * 0.35)
+    label('#siege b', game.wave ? 'Vague ' + game.wave + '/' + b.waves : 'Ils arrivent')
+    label('#siege span', left ? left + (left > 1 ? ' bêtes' : ' bête') : '')
+    label('#siege small', !left && game.wave ? 'La suite se prépare' : 'Par ' + fromWhere(game))
+    if (waveSeen !== game.day + ':' + game.wave) {
+      waveSeen = game.day + ':' + game.wave
+      $('#siege').animate([{ scale: 1.14 }, { scale: 1 }], { duration: 420, easing: 'ease-out' })
+    }
+  }
+  if (placing.on) {
+    if (!near && dist(p, door) > 60) endPlacing()
+    else {
+      view.fort.plan = placing.aim(game, p, yaw)
+      label('#plan small', placing.ok ? 'Bonne place' : placing.why)
+      $('#plan').classList.toggle('bad', !placing.ok)
+    }
+  }
+}
 function hud(now) {
   const p = game.players[id],
     night = isNight(game)
@@ -1244,9 +1377,9 @@ function hud(now) {
       (game.boss
         ? 'Duel'
         : night
-          ? 'Siège ' + game.wave + '/' + totalWaves(game)
+          ? game.base.rest ? 'Nuit calme' : 'Siège'
           : game.time >= 600
-            ? 'Crépuscule'
+            ? redNight(game.day) && !game.base.rest ? 'Lune rouge' : 'Crépuscule'
             : 'Soleil') +
       '  ·  ' +
       mins +
@@ -1255,8 +1388,8 @@ function hud(now) {
   )
   $('#life').style.width = (100 * p.hp) / stamina(game) + '%'
   $('#joystick').classList.toggle('running', p.hustle > 0.42 && p.speed > 6.1)
-  label('#hp', Math.ceil(p.hp) + ' PV' + (outside(p) ? '  ·  Rosée ' + game.saga.dew.length : '  ·  Souche ' + game.hp))
-  for (const k of ['wood', 'fiber', 'grain']) label('#' + k, game.bag[k])
+  label('#hp', Math.ceil(p.hp) + ' PV' + (outside(p) ? '  ·  Rosée ' + game.saga.dew.length : '  ·  Cœur ' + roman(game.base.heart)))
+  camp(p, night, f)
   const [text, dest] = destination(),
     d = dist(p, dest)
   label('#goal b', text)
@@ -1272,7 +1405,8 @@ function hud(now) {
     $('#target').style.top = pos[1] + 'px'
     label('#target', Math.ceil(d) + ' H')
   }
-  const [action, verb] = invite(game, id)
+  const [action, verb, which] = invite(game, id)
+  view.fort.near = action === 'piece' && !placing.on ? game.base.items.find((v) => v.i === which) : null
   show('#leap', action !== 'jump' && !p.y)
   show('#ride', canRide(game) && !p.y && !game.boss && !f && action !== 'cut')
   $('#ride').classList.toggle('on', !!p.ride)
@@ -1298,11 +1432,13 @@ function hud(now) {
     navigator.vibrate?.(35)
   }
   previousHp = p.hp
-  if (p.down) toast('Retour dans ' + Math.ceil(p.down) + ' s', 80)
+  if (p.down) toast(p.help > 0 ? 'On te relève…' : 'Retour dans ' + Math.ceil(p.down) + ' s', 80)
+  else if (game.duo && game.players[1 - id].down) toast((id ? 'Sureau' : 'Brume') + ' est à terre. Reste à côté pour l’aider.', 80)
   if (now > toastTime) show('#toast', false)
-  show('#tutorial', now < helpEnd && !game.boss)
+  show('#tutorial', now < helpEnd && !game.boss && !placing.on)
   chapters(now, p)
 }
+let pageTurn = 0
 function loop(now) {
   requestAnimationFrame(loop)
   let dt = Math.min(0.1, (now - lastFrame) / 1000)
@@ -1331,6 +1467,18 @@ function loop(now) {
   if ((held || keys.has('KeyF')) && now >= nextAttack && !dialog) {
     command('attack')
     nextAttack = now + 470
+  }
+  if ((picking || keys.has('KeyE')) && now >= nextPick && !dialog && !placing.on) {
+    nextPick = now + 260
+    const [what] = invite(game, id)
+    if (what === 'gather') {
+      audio.call('gather')
+      command('use')
+    }
+  }
+  if (game.duo && (dialog === 'base' || dialog === 'piece') && now > pageTurn) {
+    pageTurn = now + 400
+    reread()
   }
   if (!id) {
     let span = dt

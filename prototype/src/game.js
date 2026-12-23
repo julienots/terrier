@@ -463,7 +463,7 @@ export function act(g, id, what) {
         pick(g, id, type, stock[type][1])
       }
     }
-  } else if (what === 'night' && isNear(p, door, 4) && !g.boss) {
+  } else if (what === 'night' && atHome(g, p, 3) && !g.boss && !g.saga.fight) {
     // After a lost siege the next night is calm: the foxes may sleep through it.
     if (g.base.rest) g.time = 960
     else if (!isNight(g)) g.time = 720

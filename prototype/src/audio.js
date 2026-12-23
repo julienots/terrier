@@ -209,6 +209,54 @@ function drawings() {
       d[i] = f(noise()) * (1 - exp(-t * 14)) * exp(-t * 2.8) * 1.5 + noise() * e * 0.35
     }
   })
+  // Work in the camp: a mallet on wood, a peg driven home, a shot, a stone that lands.
+  for (let v = 0; v < 3; v++)
+    list['knock' + v] = make(0.22, (d) => {
+      const f = 410 + v * 62,
+        g = band(1500 + 260 * v, 1.4, rate)
+      for (let i = 0; i < d.length; i++) {
+        const t = i / rate
+        d[i] = 0.62 * (sin(TAU * f * t) * exp(-t * 46) + 0.55 * sin(TAU * f * 2.71 * t) * exp(-t * 78) + g(noise()) * exp(-t * 95) * 1.7)
+      }
+    })
+  list.plant = make(0.5, (d) => {
+    const f = low(620, rate),
+      g = band(1700, 1.1, rate)
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate
+      d[i] = tanh(1.5 * (sin(TAU * (88 * t - 46 * t * t)) * exp(-t * 15) + f(noise()) * exp(-t * 19) * 1.8 + g(noise()) * exp(-t * 11) * 0.34)) * 0.75
+    }
+  })
+  list.pop = make(0.16, (d) => {
+    const f = band(1250, 1.2, rate)
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate
+      d[i] = 0.75 * (sin(TAU * (520 * t - 1300 * t * t)) * exp(-t * 34) + f(noise()) * exp(-t * 85) * 1.6)
+    }
+  })
+  list.fling = make(0.62, (d) => {
+    const f = band(620, 1.5, rate),
+      g = low(1500, rate)
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate,
+        u = i / d.length
+      d[i] = 0.8 * (sin(TAU * 128 * t * (1 + 0.5 * exp(-t * 9))) * exp(-t * 13) + f(noise()) * exp(-t * 26) * 1.4 + g(noise()) * sin(PI * u) ** 2 * 0.5)
+    }
+  })
+  // A horn cut in a reed: breath first, then two rough harmonics.
+  list.horn = make(2.6, (d) => {
+    const f = low(1100, rate)
+    let a = 0
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate,
+        u = i / d.length,
+        n = noise(),
+        e = min(1, t * 5) * min(1, (1 - u) * 3.4)
+      a += (TAU * (98 + 49 * min(1, max(0, t - 0.7) * 9) + 1.4 * sin(t * 31))) / rate
+      const v = sin(a) + 0.7 * sin(2 * a) + 0.55 * sin(3 * a) + 0.32 * sin(4 * a) + 0.2 * sin(5 * a)
+      d[i] = f(tanh(v * 0.9) * 0.5 + n * 0.1) * e
+    }
+  })
   list.tick = make(0.07, (d) => {
     for (let i = 0; i < d.length; i++) {
       const t = i / rate
@@ -769,6 +817,29 @@ export function makeAudio(given) {
     splash: () => (play('step.water0', { v: 0.9, rate: 0.7 }), play('step.water2', { v: 0.6, rate: 0.5 })),
     kindle: (o) => play('kindle', { ...o, v: 1 }),
     gather: () => play('gather', { v: 0.7, rate: 1 + random() * 0.2 }),
+    seed: (o) => play('pop', { ...o, v: 0.4, rate: 1.3, gap: 0.04 }),
+    shot: (o) => play('pop', { ...o, v: 0.6, rate: 0.85, reach: 13, gap: 0.05 }),
+    launch: (o) => play('fling', { ...o, v: 0.85, reach: 16 }),
+    boom: (o) => (play('boom', { ...o, v: 0.75, rate: 1.35, reach: 18, gap: 0.12 }), play('spike', { ...o, v: 0.5, rate: 0.8, reach: 14 })),
+    hammer: (o) => play('knock' + floor(random() * 3), { ...o, v: 0.55, reach: 8, gap: 0.12 }),
+    place: (o) => (play('plant', { ...o, v: 0.9, reach: 14 }), play('knock1', { ...o, v: 0.4, wait: 0.09 })),
+    done(o) {
+      play('knock2', { ...o, v: 0.6, reach: 14 })
+      const t = ctx.currentTime,
+        near = 1 / (1 + (Math.hypot(o.x - listener.x, o.z - listener.z) / 18) ** 2)
+      ;[69, 74, 78].forEach((m, i) => pluck(m, t + 0.05 + i * 0.09, 0.32 * near, 0.7))
+    },
+    crack: (o) => play('crack', { ...o, v: 0.5, rate: 1.5, reach: 12, gap: 0.1 }),
+    ruin: (o) => (play('crack', { ...o, v: 0.95, rate: 0.85, reach: 18 }), play('plant', { ...o, v: 0.8, rate: 0.7, reach: 18 })),
+    thud: (o) => (play('plant', { ...o, v: 1, rate: 0.62, reach: 20, gap: 0.1 }), play('boom', { ...o, v: 0.4, rate: 1.7, reach: 20 })),
+    horn: (o) => play('horn', { v: o.red ? 0.75 : 0.5, rate: o.red ? 0.75 : 1, wet: 0.9, vary: 0.01 }),
+    grow() {
+      play('crack', { v: 0.7, rate: 0.6 })
+      play('boom', { v: 0.7, rate: 0.9 })
+      const t = ctx.currentTime
+      ;[50, 57, 62, 66, 69, 74, 78, 81, 86].forEach((m, i) => pluck(m, t + 0.25 + i * 0.14, 0.42, 0.8))
+      ;[74, 78, 81].forEach((m) => whistle(m, t + 1.5, 1.8, 0.05))
+    },
     ui: () => play('tick', { v: 0.4, wet: 0.1, vary: 0.05 }),
     banner() {
       const t = ctx.currentTime
