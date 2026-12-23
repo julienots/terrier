@@ -12,12 +12,13 @@ mkdir -p "$out"
 tmp="$(mktemp -d "$out/pack.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/assets" "$tmp/classes" "$tmp/dex"
-apk="$out/Terrier-0.6.0.apk"
+apk="$out/Terrier-1.0.0.apk"
 (cd .. && npm run build)
 cp ../dist/Terrier.html "$tmp/assets/Terrier.html"
 
 "$tools/aapt2" compile --dir res -o "$tmp/res.zip"
-"$tools/aapt2" link -I "$platform" --manifest AndroidManifest.xml \
+# TERRIER_ID installs a build signed with another key beside the original game.
+"$tools/aapt2" link -I "$platform" ${TERRIER_ID:+--rename-manifest-package "$TERRIER_ID"} --manifest AndroidManifest.xml \
   -A "$tmp/assets" -o "$tmp/app.apk" "$tmp/res.zip"
 java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 8 \
   -Xlint:-options -bootclasspath "$platform:$tools/core-lambda-stubs.jar" \

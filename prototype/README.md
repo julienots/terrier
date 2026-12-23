@@ -1,23 +1,46 @@
-# Terrier · Les sept notes
+# Terrier · La Ronce
 
-Prototype 0.6 d’un jeu d’aventure 3D en français. Les onze lieux du jardin sont accessibles à pied dès le départ, sans transition entre les zones. La quête **Le chant du dé** débloque la première amélioration du Cœur et le vol en samare. On peut explorer librement et défendre la souche avant ou après le duel.
+Version 1.0 d’un jeu d’aventure 3D en français, en solo ou à deux. Le jardin d’origine est devenu le centre d’un domaine de 540 unités de rayon, 36 fois plus grand, sans chargement entre les lieux. Une encre noire, la Ronce, en étouffe les huit terres. Le but du jeu est de la remonter jusqu’à sa source.
+
+| La souche | Le Bois aux Lueurs |
+|---|---|
+| ![Sureau devant la souche](captures/souche.jpg) | ![Champignons lumineux sous les grands arbres](captures/bois-aux-lueurs.jpg) |
+| **L’Étang des Voiliers** | **Un Cœur de ronce** |
+| ![Le voilier échoué sur l’étang](captures/voilier.jpg) | ![Le Cœur ouvert derrière une onde à sauter](captures/coeur-de-ronce.jpg) |
+
+## La grande quête
+
+1. Suivre la boussole jusqu’à une terre et allumer son **fanal**. Il sert ensuite de point de voyage et de retour après une chute.
+2. Trancher les **trois racines** gardées, puis réveiller le **Cœur de ronce**.
+3. Pendant le duel, sauter les ondes, sortir des cercles et s’écarter des lignes. Frapper le Cœur quand il s’ouvre : fermé, il n’encaisse presque rien. Chaque défaite rend l’essai suivant un peu plus doux.
+4. La terre retrouve ses couleurs et donne un pouvoir permanent.
+5. Les huit terres libres ouvrent la **Citerne**, au nord. La Ronce mère y attend, puis la fin de l’histoire. Le jardin reste ensuite ouvert.
+
+| Terre | Direction | Pouvoir |
+|---|---|---|
+| Prairie des Géants | Sud | Monture scarabée |
+| Verger tombé | Sud-est | 25 PV de plus |
+| Étang des Voiliers | Est | Nage presque aussi rapide que la course |
+| Cabane effondrée | Nord-est | Moitié plus de dégâts |
+| Rempart de pierre | Nord | Saut deux fois plus haut |
+| Bois aux Lueurs | Nord-ouest | Bêtes ralenties autour de soi |
+| Bac à sable | Ouest | Sprint nettement plus rapide |
+| Goûter oublié | Sud-ouest | Blessures refermées deux fois plus vite |
+
+Les terres se font dans n’importe quel ordre. Soixante-quatre **gouttes de rosée** cachées augmentent la vie. Le premier chapitre, décrit plus bas, reste jouable en entier.
 
 ## Jouer sur Android
 
-[**Télécharger l’APK Android · solo et duo Wi-Fi**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk) · [Installation et compilation](android/README.md)
+L’APK 1.0 se construit avec le [guide Android](android/README.md). La [version 0.6](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk) reste en téléchargement tant que la 1.0 n’est pas signée avec la clé d’origine.
 
 ## Les quatre feux
 
-Le rayon passe de 54 à 90 unités, soit environ 2,8 fois la surface précédente. Les quatre chemins au-delà de l’ancienne lisière sont accessibles dès la première journée.
+Ces quatre lieux bordent le jardin de départ et sont accessibles dès la première journée.
 
 1. Ouvrir la **Carte** et choisir **Moulin** au nord, **Serre** à l’est, **Verger** au sud ou **Carillon** à l’ouest. **Zoom centre** agrandit la partie d’origine du jardin.
 2. Sprinter en poussant le joystick jusqu’au bord ou en maintenant **R** en avançant. L’eau et le transport du bouton ralentissent la marche.
 3. Toucher **Allumer** au pied d’un brasero pour recevoir 3 bois et 6 graines. Chaque feu donne sa récompense une fois par jardin. **Rentrer** permet ensuite de regagner la souche depuis ce feu, même pendant un siège.
 4. En duo, on peut se répartir les chemins. Les deux renards partagent les découvertes et les ressources. Seul celui qui choisit **Rentrer** est déplacé. Une fois les quatre feux allumés, la samare du Cœur II vole à 11 unités par seconde au lieu de 8,5.
-
-| Le Moulin des samares | La carte des onze lieux |
-|---|---|
-| ![Les ailes du moulin tournent au-dessus du brasero](captures/moulin.jpg) | ![Carte avec les quatre feux en bordure du jardin](captures/feux-carte.jpg) |
 
 Les deux renards roulent quand ils esquivent au sol, se baissent pour ramasser les ressources et fléchissent les jambes en atterrissant. Les araignées déplacent leurs huit pattes et les limaces ondulent. Les herbes plient au passage des renards. Les papillons laissent place aux lucioles à la nuit tombée. Au carillon, on entend les tubes résonner en s’approchant.
 
@@ -33,21 +56,19 @@ npm start
 Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. Le port se règle via la variable `PORT`. Le serveur prépare les ressources au démarrage. Le redémarrer pour prendre en compte des modifications.
 
 - `npm run build` crée `dist/Terrier.html`, qui contient les polices, les textures, l’illustration d’accueil et le code du jeu. Ouvrir ce fichier dans un navigateur pour jouer en solo hors ligne. La conservation des sauvegardes locales dépend alors des autorisations de stockage du navigateur pour les fichiers.
-- `npm test` exécute les scénarios de collecte, de construction, de coopération, de combat, de vol et de reprise des sauvegardes.
+- `npm test` exécute les scénarios de collecte, de construction, de coopération, de combat, de vol et de reprise des sauvegardes. Deux parties complètes sont jouées par un robot, de la première racine à la Ronce mère.
 
-## Le jardin en images
-
-| Le jour | La nuit |
-|---|---|
-| ![Sureau sur le chemin de la souche](captures/jardin.jpg) | ![Lucioles et lanternes au pied de la souche](captures/lanternes.jpg) |
+## Qualité d’image
 
 **Pause → Qualité** permet de choisir le niveau de rendu. Le jeu mémorise ce réglage sur l’appareil quand le stockage local est disponible.
 
 | Mode | Rendu |
 |---|---|
-| Léger | Définition réduite, textures et reflets de la mare, sans flou ni ombres dynamiques. |
-| Équilibré | Ombres dynamiques, lumière filtrée par les feuilles et profondeur de champ. Choix initial sur écran tactile ou en rendu logiciel. |
-| Cinéma | Davantage d’échantillons pour les rayons de lumière et le flou. Définition jusqu’à 2,15 mégapixels selon l’écran. |
+| Léger | Définition et herbe réduites, fourrure et ombres allégées. Choix conseillé sur un téléphone d’entrée de gamme. |
+| Équilibré | Ombres plus fines, fourrure plus dense, herbe jusqu’à l’horizon. Choix initial sur écran tactile. |
+| Cinéma | Toute l’herbe, fourrure complète, ombres larges et effets les plus fins. |
+
+Dans les trois modes, la définition baisse d’elle-même quand la cadence chute, puis remonte.
 
 **Pause → Mode photo** ou **C** masque l’interface et place la caméra face au renard. Faire glisser le décor pour tourner, ajuster le zoom puis choisir **Photo** pour télécharger un PNG. **Retour**, **Échap** ou **C** rétablit la caméra. Le temps s’arrête en solo. En duo la partie continue pour les deux joueurs.
 
@@ -67,9 +88,6 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 - Après une victoire contre la Baveuse et au moins un siège réussi, l’hôte peut construire le **Cœur II** à la souche avec un établi, 12 bois et 10 fibres. Des volets en pétales s’ouvrent. La souche passe à 400 PV et les sièges comptent trois vagues.
 - Sur une des seize fleurs orange indiquées sur la carte, toucher **Décoller** puis diriger le vol avec le joystick. Ailleurs, sauter puis toucher **Planer** en l’air. **Replier** accélère la descente.
 
-| La Baveuse prépare sa charge (0.2) | Premier vol en samare (0.2) |
-|---|---|
-| ![La piste rouge traverse la clairière jusqu’au dé](captures/baveuse.jpg) | ![Sureau décolle devant les volets ouverts de la souche](captures/samare.jpg) |
 
 ## Les fils du potager
 
@@ -79,9 +97,6 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 4. À mi-vie, s’approcher de chaque bobine et toucher **Couper** au sol. On peut se répartir les fils en duo. Frapper dès que la Fileuse tombe. Au bout de six secondes, elle retisse sa toile. En cas de défaite, la pince reste ouverte.
 5. Avec les 5 humus de la victoire, construire le **potager** à la souche pour 4 bois et 2 humus. Tant qu’il reste de l’humus, les pousses consomment une unité par minute de jeu et ajoutent 6 graines au stock. Ramasser les mottes surmontées d’une petite pousse au Potager penché ou au Compost chaud pour alimenter les cultures.
 
-| Vers la pince de zinc | Les deux fils de la Fileuse |
-|---|---|
-| ![La samare suit le vent au-dessus du potager](captures/pince.jpg) | ![La Fileuse suspendue entre les deux bobines](captures/fileuse.jpg) |
 
 ## Le miroir de la mare
 
@@ -91,9 +106,6 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 4. Après la construction du potager à la souche, l’hôte peut appeler le Bourdon noir près de la soucoupe. Le gardien a 480 PV en solo et 720 à deux sur place.
 5. Le cercle rouge marque chaque impact 1,2 seconde à l’avance. Sortir du cercle pour éviter 18 dégâts. Après trois piqués, rejoindre le miroir et toucher **Tourner**. Le Bourdon reste à terre pendant cinq secondes. À mi-vie, seules ces ouvertures permettent de lui faire perdre des PV. À deux, l’un peut faire pivoter le miroir pendant que l’autre attend au point de chute. La victoire rapporte la note de la mare, 18 graines et 6 humus.
 
-| La traversée à deux | Le Bourdon noir |
-|---|---|
-| ![Sureau pilote et Brume peut ramer](captures/radeau.jpg) | ![Le Bourdon survole la rive de la mare](captures/bourdon.jpg) |
 
 ## Commandes
 
@@ -110,6 +122,7 @@ Ouvrir [le jeu](http://localhost:3000/) dans un navigateur compatible WebGL 2. L
 | Ouvrir la carte | Carte en haut à droite | M |
 | Centrer le prochain objectif | Toucher la flèche dorée | Cliquer sur la flèche |
 | Signaler sa position | Groupe puis Signaler | P |
+| Monter ou descendre du scarabée | Scarabée, après la Prairie | V |
 | Pause | Deux barres | Échap |
 
 Sur la carte, toucher un feu, une note, une goutte, une fleur ou la maison pour orienter la boussole. La distance s’affiche en hauteurs de personnage, abrégées H.
@@ -128,10 +141,12 @@ L’hôte lance la partie, ouvre **Groupe** et sélectionne **Créer le code**. 
 
 L’hôte simule les deux personnages, les constructions et la nuit. Le serveur transfère les entrées de l’invité et les états calculés par l’hôte. Quitter en tant qu’invité libère la seconde place. Fermer le jeu de l’hôte interrompt la session. La partie reprend depuis la sauvegarde du navigateur de l’hôte, mise à jour toutes les deux secondes et lors d’une sortie normale. Les menus suspendent uniquement le jeu solo.
 
-Les sauvegardes 0.1, 0.2, 0.3, 0.4 et 0.5 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les joueurs venant de la version 0.1 ont toujours les deux vannes et le duel à faire, même si la note du dé était déjà acquise. Les notes du potager et de la mare déjà gagnées sont conservées. Le duel de la Fileuse reste nécessaire pour débloquer le plan du potager. Les deux joueurs doivent charger la même version du jeu.
+Les sauvegardes 0.1 à 0.6 du même navigateur et de la même adresse conservent leurs ressources, leurs notes et leurs constructions. Les joueurs venant de la version 0.1 ont toujours les deux vannes et le duel à faire, même si la note du dé était déjà acquise. Les notes du potager et de la mare déjà gagnées sont conservées. Le duel de la Fileuse reste nécessaire pour débloquer le plan du potager. Les deux joueurs doivent charger la même version du jeu.
 
 ## Limites de cette version
 
-Le prototype web utilise Three.js et un petit relais Node.js. Le projet Unity natif, les comptes et sauvegardes cloud, les sacs individuels, la reconnexion automatique et les protections d’un service en production restent à développer. La clairière, le potager et la mare ont chacun un gardien. Quatre autres lieux ont chacun un repère et une note. Les quatre feux de la lisière constituent un défi indépendant. Les autres gardiens, déplacements spécialisés et chaînes de production sont décrits dans le [dossier de conception](../conception/Terrier.md). Les constructions utilisent des emplacements fixes. Le coût des cordes du Cœur II est inclus dans les 10 fibres.
+Le prototype web utilise Three.js et un petit relais Node.js. Le projet Unity natif, les comptes et sauvegardes cloud, les sacs individuels, la reconnexion automatique et les protections d’un service en production restent à développer. Les constructions utilisent des emplacements fixes. Le coût des cordes du Cœur II est inclus dans les 10 fibres.
 
-La couverture vient de l’illustration originale du dossier de conception. Les textures de terrain et d’écorce sont [créditées ici](textures/credits.md). Le jardin, la végétation et les renards sont modélisés en code dans `src/garden.js`, `src/landscape.js`, `src/life.js`, `src/botany.js`, `src/fox.js`, `src/models.js`, `src/adventure.js`, `src/potager.js` et `src/mare.js`. Les effets de lumière, de profondeur et d’eau sont dans `src/view.js`, `src/surfaces.js`, `src/lens.js` et `src/pond.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.
+Le jeu a été vérifié dans Chromium avec un rendu logiciel. La cadence, la chauffe et le toucher restent à mesurer sur de vrais téléphones.
+
+Les objets et matières scannés sont [crédités ici](textures/credits.md). Les corps animés viennent de `tools/beasts.py`. Le monde est dans `src/lands.js`, `src/scenery.js`, `src/trees.js`, `src/grass.js`, `src/ground.js` et `src/water.js`, l’image dans `src/view.js`, `src/post.js`, `src/sky.js`, `src/air.js` et `src/matter.js`, la grande quête dans `src/saga.js`, `src/sagaview.js` et `src/story.js`. Les règles partagées sont dans `src/world.js`, `src/game.js` et `src/guardian.js`. Les polices Fraunces et Nunito ainsi que Three.js sont accompagnées de leurs licences dans le fichier généré.

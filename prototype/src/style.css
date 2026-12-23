@@ -885,7 +885,7 @@ h1 {
     height: 40px;
   }
 }
-@media (orientation: portrait) and (max-width: 360px) {
+@media (orientation: portrait) and (max-width: 420px) {
   #hud .top-tools {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -1640,5 +1640,47 @@ body.veiled::after {
   #close {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* A finger needs 48 px: widen the touch area without swelling the drawing. */
+#title button,
+#hud button,
+#panel button {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  #title .top-tools button,
+  #hud .top-tools button.round,
+  #panel #close {
+    width: 48px;
+    height: 48px;
+  }
+  #pad #dodge,
+  #pad #ride {
+    min-width: 62px;
+    min-height: 62px;
+  }
+  #content button {
+    min-height: 48px;
+  }
+  #place {
+    position: relative;
+  }
+  #place::after,
+  #goal::after {
+    content: '';
+    position: absolute;
+    inset: -7px -4px;
+  }
+}
+@media (max-width: 760px) and (max-height: 430px) {
+  #banner b {
+    font-size: 21px;
+  }
+}
+@media (max-width: 420px) {
+  #banner b {
+    font-size: 23px;
   }
 }

@@ -139,9 +139,32 @@ const flora = [
   'fern dock bloom sorrel shroom roots dandelion pebble',
 ].map((s) => s.split(' '))
 const sizes = { dandelion: [0.36, 0.3], empodium: [0.45, 0.3], bloom: [0.9, 1.1], pebble: [0.25, 0.75], dock: [0.4, 0.35], sorrel: [0.55, 0.5], shroom: [0.45, 1.3], branch: [0.12, 0.12], nettle: [0.6, 0.55], periwinkle: [0.45, 0.3], fern: [0.55, 0.6], roots: [1.1, 1.4], gazania: [0.8, 0.6] }
+// A lighter twin for the distance: neighbouring points share one corner, thin faces vanish.
+function coarse(g, cells = 18) {
+  const at = g.attributes.position,
+    uv = g.attributes.uv,
+    step = (g.boundingSphere.radius * 2) / cells,
+    first = new Map(),
+    twin = new Uint32Array(at.count),
+    idx = []
+  for (let i = 0; i < at.count; i++) {
+    const key = [at.getX(i) / step, at.getY(i) / step, at.getZ(i) / step, uv.getX(i) * 6, uv.getY(i) * 6].map(Math.floor).join()
+    if (!first.has(key)) first.set(key, i)
+    twin[i] = first.get(key)
+  }
+  for (let i = 0; i < g.index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => twin[g.index.getX(i + k)])
+    if (a !== b && b !== c && a !== c) idx.push(a, b, c)
+  }
+  const light = new T.BufferGeometry()
+  for (const k in g.attributes) light.setAttribute(k, g.attributes[k])
+  light.setIndex(idx)
+  light.boundingSphere = g.boundingSphere
+  return light
+}
 const far = { bloom: 62, shroom: 60, fern: 62, pebble: 44, dock: 46, nettle: 44, roots: 60, sorrel: 44 }
 
-function bloom() {
+function bloom(fine = true) {
   const p = [],
     c = [],
     n = [],
@@ -149,8 +172,9 @@ function bloom() {
   const push = (x, y, z, r, g, b, nx = 0, ny = 1, nz = 0) => (p.push(x, y, z), c.push(r, g, b), n.push(nx, ny, nz), p.length / 3 - 1)
   const curve = (t) => [0.12 * t * t, t * 1.5, 0.05 * sin(t * 5)]
   let last = []
-  for (let i = 0; i <= 4; i++) {
-    const [x, y, z] = curve(i / 4),
+  const joints = fine ? 4 : 2
+  for (let i = 0; i <= joints; i++) {
+    const [x, y, z] = curve(i / joints),
       ring = []
     for (let j = 0; j < 3; j++) {
       const a = (j * 2 * PI) / 3
@@ -184,6 +208,13 @@ function bloom() {
     // Rounded petals: narrow foot, wide belly, a soft tip that curls down.
     const base = push(...at(0.04, 0, 0), 0.5, 0.46, 0.42)
     let row = null
+    if (!fine) {
+      const A = push(...at(0.24, 0.085, 0.078 + up), 0.97, 0.97, 0.97, s * -0.2, 1, k * -0.2),
+        B = push(...at(0.24, -0.085, 0.078 + up), 0.97, 0.97, 0.97, s * -0.2, 1, k * -0.2),
+        tip = push(...at(0.352, 0, 0.055 + up), 1.1, 1.1, 1.1, s * 0.5, 1, k * 0.5)
+      idx.push(base, A, B, B, A, tip)
+      continue
+    }
     for (const [r, w, h, l] of [
       [0.13, 0.05, 0.045, 0.78],
       [0.22, 0.078, 0.078, 0.95],
@@ -213,13 +244,13 @@ function bloom() {
   g.setIndex(idx)
   return g
 }
-function shroom() {
+function shroom(fine = true) {
   const p = [],
     idx = [],
-    side = 11
+    side = fine ? 16 : 8
   const profile = [
-    [0.13, -0.1, 0],
-    [0.095, 0.3, 0.1],
+    [0.17, -0.3, 0],
+    [0.1, 0.22, 0.1],
     [0.085, 0.72, 0.2],
     [0.1, 0.8, 0.3],
     [0.44, 0.7, 0.5],
@@ -228,12 +259,14 @@ function shroom() {
     [0.33, 1.0, 0.85],
     [0.15, 1.08, 0.95],
     [0.0, 1.1, 1],
-  ]
+  ].filter((_, i) => fine || ![1, 3, 6, 8].includes(i))
   const kind = []
   profile.forEach(([r, y, k], i) => {
     for (let j = 0; j <= side; j++) {
       const a = (j / side) * PI * 2
-      p.push(sin(a) * r + 0.05 * y * y, y, cos(a) * r)
+      // The brim waves a little: no two sides of a cap are alike.
+      const brim = r > 0.3 ? 1 + 0.05 * sin(a * 3 + 1) + 0.03 * sin(a * 5) : 1
+      p.push(sin(a) * r * brim + 0.05 * y * y, y + (r > 0.4 ? 0.025 * sin(a * 2 + 2) : 0), cos(a) * r * brim)
       kind.push(k, (j / side) * 24)
       if (i && j) {
         const q = i * (side + 1) + j
@@ -246,6 +279,17 @@ function shroom() {
   g.setAttribute('dye', new T.Float32BufferAttribute(kind, 2))
   g.setIndex(idx)
   g.computeVertexNormals()
+  // Weld the seam, so that the light turns all the way round.
+  const n = g.attributes.normal,
+    m = new T.Vector3(),
+    o = new T.Vector3()
+  profile.forEach((_, i) => {
+    const a = i * (side + 1),
+      b = a + side
+    m.fromBufferAttribute(n, a).add(o.fromBufferAttribute(n, b)).normalize()
+    n.setXYZ(a, m.x, m.y, m.z)
+    n.setXYZ(b, m.x, m.y, m.z)
+  })
   return g
 }
 const leafy = (kind, sway, through) => {
@@ -439,7 +483,10 @@ export function makeScenery(scene, glow, low) {
     })
   const count = {}
   for (const v of list) count[v.kind] = (count[v.kind] || 0) + 1
-  for (const k in count) herds[k] = new Herd(scene, scan(k), skin(k), count[k])
+  for (const k in count) {
+    herds[k] = new Herd(scene, scan(k), skin(k), count[k])
+    herds[k + '~'] = new Herd(scene, coarse(scan(k)), skin(k), count[k])
+  }
   /* ---- boulders ---- */
   const stones = rocks.map((v, i) => {
     const kind = 'rock' + v.kind,
@@ -447,7 +494,10 @@ export function makeScenery(scene, glow, low) {
     const s = (v.r * 2.3) / Math.max(e[0], e[2])
     return { ...v, kind, m: matrixOf(v.x, height(v.x, v.z) - v.r * 0.22, v.z, v.turn, s * 1.05, 0.12 * sin(i), 0.12 * cos(i * 2)) }
   })
-  for (let i = 0; i < 3; i++) herds['rock' + i] = new Herd(scene, scan('rock' + i), skin('rock' + i), 170)
+  for (let i = 0; i < 3; i++) {
+    herds['rock' + i] = new Herd(scene, scan('rock' + i), skin('rock' + i), 170)
+    herds['rock' + i + '~'] = new Herd(scene, coarse(scan('rock' + i)), skin('rock' + i), 170)
+  }
   /* ---- plants ---- */
   const bloomMat = lambert(
     { side: T.DoubleSide },
@@ -478,12 +528,15 @@ export function makeScenery(scene, glow, low) {
         diffuseColor.rgb=mix(vec3(.62,.54,.42),mix(lamp*.62,vec3(.85,.8,.7),dots*.8),cap);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7,.6,.45)*(.6+.4*sin(vDye.y*6.28)),gill);`,
         light: `float cold=smoothstep(.0,.3,lamp.b-lamp.r);
-        outgoingLight+=lamp*(gill*1.6+cap*.5+(1.-cap)*.16)*cold*(.9+air[1].w*.35)*(.85+.15*sin(air[0].w*1.3+vGround.x));`,
+        float rimmed=1.-abs(dot(normal,normalize(vViewPosition)));
+        outgoingLight+=lamp*(gill*1.7+cap*(.16+.75*rimmed*rimmed+.3*dots)+(1.-cap)*(.1+.35*smoothstep(.0,.3,vDye.x)))*cold*(.9+air[1].w*.35)*(.85+.15*sin(air[0].w*1.3+vGround.x));`,
       },
     },
   )
   herds.bloom = new Herd(scene, bloom(), bloomMat, low ? 260 : 700, { colour: true, cast: false })
   herds.shroom = new Herd(scene, shroom(), shroomMat, 200, { colour: true })
+  herds['bloom~'] = new Herd(scene, bloom(false), bloomMat, low ? 260 : 700, { colour: true, cast: false })
+  herds['shroom~'] = new Herd(scene, shroom(false), shroomMat, 200, { colour: true, cast: false })
   for (const [k, sway, through] of [
     ['dandelion', 8, 0.7],
     ['empodium', 7, 0.7],
@@ -632,13 +685,13 @@ export function makeScenery(scene, glow, low) {
             const t = clock + v.x
             v.m = matrixOf(v.x + 0.5 * sin(t * 0.31), v.base + 0.14 * sin(t * 1.1), v.z + 0.5 * cos(t * 0.27), v.turn + 0.2 * sin(t * 0.17), v.s, 0.05 * sin(t * 0.9), 0.06 * sin(t * 0.73))
           }
-          herds[v.kind].put(v.m)
+          herds[d > 12 + v.R * 7 ? v.kind + '~' : v.kind].put(v.m)
         }
       }
       const stone = low ? 150 : 230
       for (const v of stones) {
         const d = hypot(v.x - eye.x, v.z - eye.z)
-        if (d < 26 || (d < stone * (0.5 + v.r * 0.25) && seen(v.x, height(v.x, v.z) + v.r * 0.4, v.z, v.r * 1.6))) herds[v.kind].put(v.m)
+        if (d < 26 || (d < stone * (0.5 + v.r * 0.25) && seen(v.x, height(v.x, v.z) + v.r * 0.4, v.z, v.r * 1.6))) herds[d > 12 + v.r * 7 ? v.kind + '~' : v.kind].put(v.m)
       }
       const range = (low ? 46 : 64) * low2,
         u0 = whole((p.x - range) / cell),
@@ -663,8 +716,8 @@ export function makeScenery(scene, glow, low) {
           if (!c.length || !seen(cx, c[0].y + 2, cz, 12)) continue
           for (const o of c) {
             const D = hypot(o.x - p.x, o.z - p.z),
-              lim = min(range, (far[o.kind] || 38) * (0.7 + o.s * 0.3))
-            if (D < lim) herds[o.kind].put(o.m, o.colour, clamp((lim - D) / 7, 0, 1))
+              lim = min(range, (far[o.kind] || 38) * (0.7 + o.s * 0.3) * low2)
+            if (D < lim) (D > 10 + o.s * 7 ? herds[o.kind + '~'] || herds[o.kind] : herds[o.kind]).put(o.m, o.colour, clamp((lim - D) / 7, 0, 1))
           }
         }
       if (cells.size > 900) for (const k of [...cells.keys()].slice(0, 300)) cells.delete(k)

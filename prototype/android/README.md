@@ -1,10 +1,10 @@
 # Terrier pour Android
 
-[**Télécharger Terrier 0.6.0 pour Android**](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk)
+La version 1.0 se construit avec les commandes ci-dessous. La [version 0.6](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk) reste en téléchargement.
 
 Terrier fonctionne sur Android 8 ou plus récent avec Android System WebView compatible WebGL 2. Le solo fonctionne hors ligne. Le duo utilise le réseau Wi-Fi local, sans ordinateur ni serveur externe.
 
-**Mise à jour** — Installe l’APK par-dessus la version 0.3.0, 0.4.0 ou 0.5.0 sans désinstaller le jeu. Choisis **Mettre à jour** pour conserver ta sauvegarde.
+**Mise à jour** — Une version signée avec la clé d’origine s’installe par-dessus les précédentes et garde la sauvegarde. Une version d’essai, construite avec `TERRIER_ID`, s’installe à côté sous le même nom, avec sa propre sauvegarde.
 
 Ouvre le fichier APK sur le téléphone. Si Android demande une autorisation, accorde **Installer des applications inconnues** uniquement au navigateur ou au gestionnaire de fichiers utilisé pour ouvrir l’APK. Tu peux retirer cette autorisation après l’installation.
 
@@ -43,9 +43,11 @@ export TERRIER_PASSWORD_FILE="$HOME/.terrier/password"
 ./android/build.sh
 ```
 
+Sans la clé d’origine, ajouter `export TERRIER_ID=com.julienots.terrier.ronce` et signer avec une autre clé : Android installe alors ce jeu à côté de l’ancien.
+
 Le script requiert un magasin PKCS12 avec l’alias `terrier` et le même mot de passe pour le magasin et la clé. Le fichier privé indiqué par `TERRIER_PASSWORD_FILE` contient ce mot de passe sur une seule ligne. Conserver ces deux fichiers hors du dépôt, avec une sauvegarde privée. Android exige la même clé et un code de version supérieur pour mettre à jour une installation existante.
 
-Le script vérifie l’alignement, la signature et l’identité du HTML embarqué avant de produire `android/build/Terrier-0.6.0.apk`. Les permissions Android `INTERNET` et `ACCESS_NETWORK_STATE` servent aux sockets du duo et à la sélection du réseau Wi-Fi. Le chargement réseau dans la WebView reste désactivé. L’interface de jeu et les ressources sont intégrées à l’APK.
+Le script vérifie l’alignement, la signature et l’identité du HTML embarqué avant de produire `android/build/Terrier-1.0.0.apk`. Les permissions Android `INTERNET` et `ACCESS_NETWORK_STATE` servent aux sockets du duo et à la sélection du réseau Wi-Fi. `VIBRATE` sert aux chocs. Le chargement réseau dans la WebView reste désactivé. L’interface de jeu et les ressources sont intégrées à l’APK.
 
 ### Vérifier le transport local avec le JDK
 

@@ -170,7 +170,7 @@ export function makePost(renderer, scene, camera) {
         c=c*gain+lift*(1.-smoothstep(0.,.5,luma(c)));
         c=mix(vec3(luma(c)),c,colour);
         vec2 v=(uv0-.5)*vec2(1.05,1.12);
-        c*=1.-.62*smoothstep(.22,.92,dot(v,v)*2.1);
+        c*=1.-.48*smoothstep(.22,.92,dot(v,v)*2.1);
         c=film(c*.92);
         if(hurt>.001){float e=smoothstep(.16,.62,length(v));c=mix(c,vec3(.42,.03,.015)+c*.4,e*hurt);}
         c=mix(c,veil.rgb,veil.a);

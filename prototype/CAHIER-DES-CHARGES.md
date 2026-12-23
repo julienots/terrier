@@ -82,12 +82,14 @@ Les terres se font dans n’importe quel ordre. Le carnet propose toujours une �
 - Sauvegardes 0.1 à 0.6 conservées.
 - Duo compatible : l’hôte simule, l’invité reçoit l’état.
 
+Mesuré le 23 décembre 2026 sur six vues : 189 000 à 360 000 triangles en Léger, 314 000 à 492 000 en Équilibré, 30 à 97 appels de dessin. Les appels tiennent dans le budget. Les triangles le dépassent dans la plupart des vues, surtout au pied de la souche : c’est le premier poste à reprendre si un téléphone d’entrée de gamme peine.
+
 ## 7. Critères de fin
 
-- [ ] Aucune erreur en console sur les parcours testés.
-- [ ] Histoire terminable de bout en bout, vérifiée par simulation.
-- [ ] Chaque terre vue, capturée et corrigée, de jour et de nuit.
-- [ ] Interface lisible en 640×360, 844×390 et 915×412.
-- [ ] Budgets tenus et mesurés.
-- [ ] Ancienne sauvegarde rechargée sans perte.
-- [ ] APK construite, installée sur émulateur si possible.
+- [x] Aucune erreur en console sur les parcours testés.
+- [x] Histoire terminable de bout en bout, vérifiée par simulation (`robot.test.js`).
+- [x] Chaque terre vue, capturée et corrigée, de jour et de nuit.
+- [x] Interface lisible en 640×360, 844×390 et en portrait.
+- [ ] Budgets tenus et mesurés : mesurés, dépassés en triangles (voir plus haut).
+- [x] Ancienne sauvegarde rechargée sans perte.
+- [ ] APK construite et signée ; pas encore installée sur un appareil.
