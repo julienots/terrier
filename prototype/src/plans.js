@@ -218,5 +218,7 @@ function slope2(steep, gentle, t) {
 export const budget = (t) => 5 + 2.2 * t ** 0.95
 export const waves = (t) => 2 + min(3, floor(t / 6))
 export const lanesFor = (t) => (t < 4 ? 1 : t < 11 ? 2 : t < 24 ? 3 : 4)
-export const ceiling = (h) => 3 * h + 2
+export const ceiling = (h) => 5 * h + 2
+// A workshop rests once this much of its work is waiting on the shelf.
+export const shelf = (h) => 30 + 30 * h
 export const redNight = (day) => day % 5 === 0

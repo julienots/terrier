@@ -41,6 +41,7 @@ import {
   waves,
   lanesFor,
   ceiling,
+  shelf,
   redNight,
 } from './plans.js'
 const { sin, cos, hypot, atan2, PI, max, min, round, floor, abs, ceil } = Math
@@ -476,6 +477,8 @@ function reward(g, t) {
 }
 
 /* ---------- One second of ordinary life ---------- */
+// What the workshops leave for the builders. It follows the stump, not the size of the stores.
+const spared = (g, k) => (k === 'fiber' || k === 'wood' ? min(cap(g) * 0.4, 25 + 22 * g.base.heart) : k === 'honey' ? min(cap(g) * 0.12, 4 + 4 * g.base.heart) : 0)
 function second(g) {
   const b = g.base,
     night = isNight(g),
@@ -485,10 +488,10 @@ function second(g) {
     const c = crafts[v.k]
     if (!c || !ready(v) || v.o) continue
     const [out, n] = c.to
-    if ((g.bag[out] || 0) >= top) continue
+    if ((g.bag[out] || 0) >= (out === 'grain' ? top : min(top, shelf(b.heart)))) continue
     // Workshops only take from the upper part of the pile: the builders come first.
     if (!v.c) {
-      if (Object.entries(c.from).some(([k, m]) => (g.bag[k] || 0) < m + (k === 'fiber' || k === 'wood' ? top * 0.4 : k === 'honey' ? top * 0.12 : 0))) continue
+      if (Object.entries(c.from).some(([k, m]) => (g.bag[k] || 0) < m + spared(g, k))) continue
       for (const [k, m] of Object.entries(c.from)) g.bag[k] -= m
     }
     v.c = (v.c || 0) + (pace(v.l) * work) / c.time
@@ -1049,7 +1052,8 @@ export function daybreak(g, won) {
     if (!b.broken) tally(g, 'hold')
     b.lost = 0
     b.rest = false
-    b.threat = min(ceiling(b.heart), b.threat + 1)
+    // The nights only harden while they are easy: a camp that bled keeps the same opponent.
+    if (b.broken <= 2 + b.heart * 0.6 && g.hp > heartMax(g) * 0.55) b.threat = min(ceiling(b.heart), b.threat + 1)
     b.best = max(b.best, b.threat)
     const wood = 6 + 6 * b.heart
     gain(g, 'wood', wood)
@@ -1087,7 +1091,7 @@ export function fetchFor(g, p, cost) {
   if (maker) {
     const [who, c] = maker
     if (!count(g, who)) return fetchFor(g, p, price(who, 1)) || ['Bâtis : ' + kinds[who].name, door]
-    const raw = lack(g, Object.fromEntries(Object.entries(c.from).map(([m, q]) => [m, m === 'fiber' || m === 'wood' ? cap(g) * 0.4 + 12 : q * 6]))).find(([m]) => stock[m] || m === 'honey')
+    const raw = lack(g, Object.fromEntries(Object.entries(c.from).map(([m, q]) => [m, spared(g, m) + q * 6]))).find(([m]) => stock[m] || m === 'honey')
     if (raw?.[0] === 'honey') return fetchFor(g, p, { honey: raw[1] })
     if (raw) {
       const at = find(g, p, raw[0])

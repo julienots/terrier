@@ -23,7 +23,9 @@ export function campaign({ days = 10, dt = 1 / 15, skill = 0.75, duo = false, on
     lost = 0,
     day = 1,
     low = 1,
-    broken = 0
+    broken = 0,
+    hurt = 0,
+    near2 = 99
   const luck = () => (n = (n * 16807) % 2147483647) / 2147483647
   const ring = { wall: 6.6, trap: 9, turret: 5.4, lamp: 6, sling: 5.2, lens: 5.4 }
   function spotFor(k) {
@@ -95,15 +97,24 @@ export function campaign({ days = 10, dt = 1 / 15, skill = 0.75, duo = false, on
   }
   while (g.day <= days) {
     clock += dt
-    if (isNight(g)) low = min(low, g.hp / heartMax(g))
+    if (isNight(g)) {
+      low = min(low, g.hp / heartMax(g))
+      if (clock % 2 < dt) {
+        const posts = g.base.items.filter((v) => kinds[v.k].group === 'guard')
+        hurt = max(hurt, posts.reduce((n, v) => n + 1 - v.h / solidity(g, v), 0) / (posts.length || 1))
+        near2 = min(near2, ...g.enemies.filter((e) => !e.wild).map((e) => dist(e, home)))
+      }
+    }
     broken = max(broken, g.base.broken || 0)
     if (p.hp <= 0 && was > 0) falls++
     was = p.hp
     if (g.day !== day) {
       day = g.day
-      log.push({ day, h: g.base.heart, t: g.base.threat, wins: g.wins, falls, lost: g.base.lost, min: round(clock / 60), items: g.base.items.length, low: round(low * 100), broken, bytes: JSON.stringify(g).length, bag: { ...g.bag } })
+      log.push({ day, h: g.base.heart, t: g.base.threat, wins: g.wins, falls, lost: g.base.lost, min: round(clock / 60), items: g.base.items.length, low: round(low * 100), hurt: round(hurt * 100), near: round(near2), broken, bytes: JSON.stringify(g).length, bag: { ...g.bag } })
       if (g.base.rest) lost++
       low = 1
+      hurt = 0
+      near2 = 99
       g.base.broken = broken = 0
       onDay?.(log[log.length - 1], g)
     }

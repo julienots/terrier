@@ -424,7 +424,7 @@ export function move(p, dx, dz) {
 }
 export const stock = {
   wood: ['Bois', 4],
-  fiber: ['Fibres', 3],
+  fiber: ['Fibres', 4],
   grain: ['Graines', 6],
   humus: ['Humus', 3],
   petal: ['Pétales', 3],

@@ -40,7 +40,7 @@ Rythme visé, vérifié par un robot : palier 2 à la fin du premier jour, palie
 ## 5. La nuit
 
 - Le guet annonce au matin de quels côtés la nuit viendra. Le HUD et la carte le montrent.
-- Deux à cinq vagues, composées avec un budget qui suit la menace. La menace monte d’un cran par nuit gagnée, redescend de deux après une défaite, et ne dépasse jamais trois fois le palier plus deux : on peut rester à un palier sans être écrasé.
+- Deux à cinq vagues, composées avec un budget qui suit la menace. La menace monte d’un cran après une nuit gagnée sans gros dégâts, reste la même quand la base a souffert, redescend de deux après une défaite, et ne dépasse jamais cinq fois le palier plus deux : la difficulté suit le niveau réel des deux joueurs.
 - Bêtes : ronceau, araignée, limace, guêpe noire (vole), mille-pattes (blindé), ronceau géant (casse les murs).
 - Chaque cinquième nuit est rouge : un chef arrive avec la dernière vague et laisse un éclat de lune.
 - Les bêtes cherchent leur chemin entre les pièces et attaquent celle qui coûte le moins à percer. Un tracé de murs a donc un sens.
