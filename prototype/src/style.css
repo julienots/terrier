@@ -1471,6 +1471,34 @@ h1 {
   white-space: nowrap;
 }
 /* ---- the big map and the lands ---- */
+@media (min-width: 620px) and (max-height: 520px) {
+  #panel.wide:has(.estate) {
+    width: min(94vw, 800px);
+    height: 94dvh;
+    max-height: none;
+    overflow: hidden;
+    padding-left: calc(94dvh + 6px);
+  }
+  #content #atlas.estate {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: auto;
+    height: calc(94dvh - 32px);
+    margin: 0;
+  }
+  #panel:has(.estate) h2 {
+    margin: 10px 40px 14px 0;
+  }
+  #content:has(.estate) p {
+    font-size: 13px;
+    margin: 8px 0;
+  }
+  #content .legend button {
+    height: 44px;
+    font-size: 14px;
+  }
+}
 #content .tabs {
   display: flex;
   justify-content: center;
@@ -1583,4 +1611,23 @@ body::after {
 }
 body.veiled::after {
   opacity: 1;
+}
+
+#goal small {
+  white-space: nowrap;
+}
+@media (orientation: portrait) {
+  #goal {
+    max-width: 78vw;
+  }
+  #banner {
+    top: 36%;
+  }
+}
+@media (pointer: coarse) {
+  #hud .top-tools button.round,
+  #close {
+    width: 44px;
+    height: 44px;
+  }
 }

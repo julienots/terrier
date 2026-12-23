@@ -24,13 +24,35 @@ export function hide(o = {}) {
         vertexHead: 'attribute vec4 coat;varying vec4 vCoat;varying vec3 vRest;\n',
         vertex: 'vCoat=coat;vRest=position;\n',
         head: `varying vec4 vCoat;varying vec3 vRest;uniform vec4 state;
+        float fibre(vec3 p){return .5+.22*sin(p.x+1.8*sin(p.y+p.z*.4))+.2*sin(p.z*1.3+1.6*sin(p.y*1.4-p.x*.5))+.12*sin((p.x+p.z)*2.3+p.y*3.);}
         float hideNoise(vec3 p){return .5+.25*(sin(p.x*9.+p.y*5.)+sin(p.y*11.-p.z*7.)*sin(p.z*13.+p.x*4.));}`,
         color: `diffuseColor.rgb=pow(vCoat.rgb,vec3(2.2));
         float melt=hideNoise(vRest)-state.z*1.12+.06;
         if(state.z>.001&&melt<0.)discard;`,
+        normal: ['heart', 'knot', 'vine', 'thorn'].includes(o.key)
+          ? `{
+          // Old bramble bark: long fibres that run up the stem, broken by small knots.
+          vec3 q=vRest*vec3(17.,3.2,17.);
+          float e=.05;
+          vec3 g=vec3(fibre(q+vec3(e,0.,0.))-fibre(q),(fibre(q+vec3(0.,e,0.))-fibre(q))*.4,fibre(q+vec3(0.,0.,e))-fibre(q))/e;
+          float f=fibre(q);
+          if(vCoat.a<.3){normal=normalize(normal-(viewMatrix*vec4(g,0.)).xyz*.34);diffuseColor.rgb*=.62+.75*f;}
+        }`
+          : '',
         light: `
         float ember=vCoat.a*(.7+.3*sin(air[0].w*3.1+vRest.y*2.+vRest.x*3.))*state.y;
-        outgoingLight+=diffuseColor.rgb*ember*3.2;
+        ${
+          o.key === 'heart'
+            ? `if(vCoat.a>.3){
+          // The flesh of the heart: dark cells, bright veins between them, light that climbs with each beat.
+          vec3 q=vRest*5.5+vec3(0.,air[0].w*-.35,0.);
+          float cells=abs(sin(q.x+1.7*sin(q.z*.8))+sin(q.y*1.1+1.3*sin(q.x*.7))+sin(q.z*1.2+1.5*sin(q.y*.9)));
+          float vein=smoothstep(.75,.0,cells);
+          float edge=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+          outgoingLight=vec3(.34,.035,.012)*(.5+outgoingLight*.5)+(vec3(1.5,.26,.03)*(.1+edge*.7)+vec3(3.,.92,.13)*vein)*(.35+ember*.55);
+        }`
+            : 'outgoingLight+=diffuseColor.rgb*min(ember,1.3)*2.4;'
+        }
         if(state.z>.001)outgoingLight+=vec3(2.6,.9,.2)*smoothstep(.13,.0,melt);
         outgoingLight=mix(outgoingLight,vec3(1.7,1.45,1.25),state.x);`,
       },
@@ -316,7 +338,7 @@ export function mount(tint = 0xffffff) {
 }
 // The flower of thorns. Petals open on a burning core.
 export function heart() {
-  const c = build('heart', { key: 'heart', gloss: 0.12, sharp: 14 }),
+  const c = build('heart', { key: 'heart', gloss: 0.07, sharp: 12 }),
     { B, root } = c
   let open = 0,
     hit = 0,
@@ -347,7 +369,7 @@ export function heart() {
 }
 // A long thorny arm. pose(bend, twist) curls it from the root to the tip.
 export function arm() {
-  const c = build('vine', { key: 'vine', gloss: 0.12, sharp: 14 })
+  const c = build('vine', { key: 'vine', gloss: 0.07, sharp: 12 })
   const bones = Array.from({ length: 8 }, (_, i) => c.B['v' + i])
   c.root.userData.pose = (curl) => bones.forEach((b, i) => turn(b, ...curl(i)))
   return c

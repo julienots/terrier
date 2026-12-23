@@ -7,14 +7,14 @@ const { sin, cos, PI, max, min, hypot, exp } = Math
 const color = (h) => new T.Color(h)
 // Keys of a day: [time, sun, horizon, zenith, glow, sun strength, sky strength]
 const day = [
-  [0, 0xffb070, 0xf3c9a0, 0x6f9fc8, 0xff9a4a, 2.5, 0.95],
+  [0, 0xffc48c, 0xeccfae, 0x6f9fc8, 0xffa65c, 2.9, 1.05],
   [90, 0xffd9a0, 0xe6dcc0, 0x5f9fd4, 0xffb868, 3.5, 1.15],
   [260, 0xffecc8, 0xc9dcde, 0x4a94d8, 0xffd9a0, 4.2, 1.25],
   [430, 0xffe0a8, 0xdcd6bc, 0x5597cf, 0xffc074, 3.9, 1.2],
   [560, 0xffb468, 0xf0c08a, 0x5b86b8, 0xff8f3c, 3.3, 1.05],
   [650, 0xff9a62, 0xd99a7c, 0x4a6496, 0xff7a40, 2.3, 0.9],
-  [705, 0x9a86c0, 0x5a5478, 0x1c2850, 0x8a5a70, 1.0, 0.62],
-  [735, 0x9ab8ff, 0x1d2f54, 0x070f26, 0x4a6aa8, 1.35, 0.5],
+  [705, 0xa796d0, 0x6c6590, 0x26345f, 0x9a6a80, 1.7, 0.95],
+  [735, 0x9ab8ff, 0x233862, 0x0a1430, 0x4a6aa8, 1.7, 0.72],
   [1e9, 0x9ab8ff, 0x1a2b50, 0x060d22, 0x42609c, 1.35, 0.5],
 ].map(([t, a, b, c, d, e, f]) => ({ t, sun: color(a), low: color(b), high: color(c), glow: color(d), power: e, fill: f }))
 const out = { sun: color(0), low: color(0), high: color(0), glow: color(0), power: 1, fill: 1 }

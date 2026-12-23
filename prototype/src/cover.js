@@ -98,6 +98,15 @@ export function cover(x, z, h, slope, o) {
     R += out * tr * v
     G += out * tg * v
     B += out * tb
+    const hedge = smooth(528, 541, d)
+    if (hedge) {
+      g += hedge * 6
+      dense *= 1 - hedge
+      const leafy = 0.75 + 0.35 * fine + 0.2 * noise(x / 1.7, z / 1.7, 17)
+      R += (0.24 * leafy - R) * hedge
+      G += (0.42 * leafy - G) * hedge
+      B += (0.14 * leafy - B) * hedge
+    }
   }
   const sum = g + s + l + a + r || 1
   o.g = g / sum

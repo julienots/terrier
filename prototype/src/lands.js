@@ -158,7 +158,7 @@ export const lands = [
     color: 0xe58fb4,
     gift: 'Miel de trèfle',
     perk: 'Tes blessures se referment deux fois plus vite.',
-    grass: [0.46, 0.8, 0.3],
+    grass: [0.52, 0.7, 0.3],
     tall: 1.05,
     dense: 0.9,
     fog: 0xf0d6cf,
@@ -538,9 +538,12 @@ export function outerHeight(x, z) {
     const shore = p < 1 ? waterLevel - 0.1 - 4.2 * (1 - p ** 2.4) : waterLevel - 0.1 + smooth(1, 1.35, p) * 4.2
     h += (min(h, shore) - h) * (1 - smooth(1.12, 1.35, p))
   }
-  // The estate wall closes the horizon.
+  // A giant hedge closes the horizon.
   const d = hypot(x, z)
-  if (d > worldRadius - 14) h += (d - worldRadius + 14) ** 1.5 * 0.13
+  if (d > worldRadius - 14) {
+    const t = d - worldRadius + 14
+    h += (23 + 7 * noise(x / 31, z / 31, 25) + 3 * noise(x / 9, z / 9, 26)) * smooth(0, 40, t) + min(t, 60) * 0.05
+  }
   return h
 }
 // Which matter lies underfoot, for colours, footsteps and grass.

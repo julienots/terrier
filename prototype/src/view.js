@@ -64,7 +64,7 @@ const grades = [
   [[0.0, 0.004, 0.012], [0.98, 1.0, 1.04], 1.0],
   [[0.002, 0.006, 0.02], [0.92, 1.0, 1.1], 1.14],
   [[0.016, 0.008, 0.0], [1.06, 1.01, 0.93], 1.08],
-  [[0.012, 0.004, 0.008], [1.04, 1.0, 0.97], 1.14],
+  [[0.012, 0.004, 0.008], [1.05, 0.99, 0.96], 1.05],
 ]
 export async function makeView(canvas, tell = async () => {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })

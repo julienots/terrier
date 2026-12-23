@@ -31,7 +31,7 @@ class Cloud {
         ${
           additive
             ? 'gl_FragColor=vec4(c.rgb*(f*f*1.4+pow(f,8.)*2.4)*c.a,1.);'
-            : 'vec3 l=air[1].rgb*.22+skyColor(vec3(0.,1.,0.))*.5;gl_FragColor=vec4(c.rgb*l,smoothstep(0.,.8,f)*c.a);'
+            : 'vec3 l=air[1].rgb*.22+skyColor(vec3(0.,1.,0.))*.5;gl_FragColor=vec4(c.rgb*l,f*f*(.55+.45*sin(gl_PointCoord.x*7.+s*90.)*sin(gl_PointCoord.y*6.+s*50.))*c.a);'
         }}`,
       }),
     )

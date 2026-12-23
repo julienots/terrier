@@ -178,7 +178,7 @@ function menu() {
   if (isNight(scene)) scene.time = 640
   scene.boss = null
   scene.enemies = []
-  Object.assign(scene.players[0], { x: 1.6, z: 6.2, angle: 0.75, y: 0, speed: 0, ride: false, glide: false, hp: 100, down: 0 })
+  Object.assign(scene.players[0], { x: 0.2, z: 8.4, angle: 0.36, y: 0, speed: 0, ride: false, glide: false, hp: 100, down: 0 })
   Object.assign(scene.saga, { fight: null, thorn: null })
   scene.duo = false
   show('#title', true)
@@ -189,9 +189,10 @@ function menu() {
 let scene
 const vista = { eye: new Vector3(), look: new Vector3(), fov: 40, blur: 0.9 }
 function titleFrame(dt, now) {
-  const a = 0.62 + 0.24 * Math.sin(now * 0.00011)
-  vista.eye.set(1.6 + 6.4 * Math.sin(a), 2.5 + 0.25 * Math.sin(now * 0.00017), 6.2 + 6.4 * Math.cos(a))
-  vista.look.set(0.6, 2.05, 4.9)
+  const a = 0.5 + 0.11 * Math.sin(now * 0.00013),
+    tall = innerHeight > innerWidth
+  vista.eye.set(0.2 + 6.9 * Math.sin(a), 2.0 + 0.2 * Math.sin(now * 0.00017), 8.4 + 6.9 * Math.cos(a))
+  vista.look.set(tall ? -0.5 : 0.9, tall ? 2.3 : 1.6, 6)
   view.film = vista
   scene.time = (scene.time + dt * 0.5) % 640
   view.render(scene, 0, 0.7, 0.2, dt)
@@ -366,6 +367,7 @@ function pauseMenu() {
       (android ? '' : button('screen', 'Plein écran')) +
       (!id && !game.duo ? button('reset', 'Nouvelle partie') : '') +
       button('exit', id ? 'Quitter le jardin' : 'Retour à l’accueil'),
+    innerHeight < 520,
   )
 }
 function controls() {
@@ -460,8 +462,8 @@ const atCamp = () => {
   if (s.fight || game.boss) return false
   return [...camps.filter((c) => s.camps[c.id]), door].some((c) => isNear(p, c, 4))
 }
-function worldMenu() {
-  panel('map', 'Le domaine', estate(game, id, atCamp()) + button('guide', 'Objectif', true) + button('lands', 'Les huit terres'), true)
+function worldMenu(close = false) {
+  panel('map', 'Le domaine', estate(game, id, button, atCamp(), close), true)
   $('#atlas').onclick = (e) => {
     const key = e.target.closest('[data-camp]')?.dataset.camp
     if (!key) return
@@ -803,6 +805,7 @@ $('#content').onclick = (e) => {
   if (cmd === 'journal') journalMenu()
   if (cmd === 'lands') landsMenu()
   if (cmd === 'mapbig') worldMenu()
+  if (cmd === 'mapnear') worldMenu(true)
   if (cmd === 'assist') {
     assist = !assist
     try {
@@ -1389,5 +1392,6 @@ if (/[?&#]essai/.test(location.href))
     command,
     save,
     destination,
+    lands,
     audio,
   }

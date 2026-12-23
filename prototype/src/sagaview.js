@@ -93,7 +93,7 @@ class Signs {
     this.k += 6
   }
   disc(x, z, r, p) {
-    const n = 20
+    const n = 32
     if (this.v + n * 4 > this.max) return
     let last
     for (let j = 0; j <= n; j++) {
@@ -201,7 +201,7 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
     return a
   })
   const knots = [0, 1, 2].map(() => {
-    const own = hide({ key: 'knot', gloss: 0.12, sharp: 14 })
+    const own = hide({ key: 'knot', gloss: 0.07, sharp: 12 })
     const m = new T.Mesh(beast('knot'), own)
     m.castShadow = m.receiveShadow = true
     m.userData.state = own.userData.state
@@ -209,7 +209,7 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
     scene.add(m)
     return m
   })
-  const thorns = new T.InstancedMesh(beast('vine'), hide({ key: 'thorn', gloss: 0.12, sharp: 14 }), 90)
+  const thorns = new T.InstancedMesh(beast('vine'), hide({ key: 'thorn', gloss: 0.07, sharp: 12 }), 90)
   thorns.frustumCulled = false
   thorns.castShadow = true
   thorns.count = 0
@@ -411,7 +411,7 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
       }
       if (w.t > 6) state.wave = null
     } else {
-      const sick = s.freed[land.id] ? 0 : 0.5 * (1 - sat((best - 18) / 80))
+      const sick = s.freed[land.id] ? 0 : 0.4 * (1 - sat((best - 18) / 80))
       const deep = s.ended ? 0 : 0.7 * (1 - sat((dist(p, cistern) - 24) / 50))
       if (deep > sick) setAir(7, cistern.x, cistern.z, 0, deep)
       else setAir(7, land.heart.x, land.heart.z, 0, sick)

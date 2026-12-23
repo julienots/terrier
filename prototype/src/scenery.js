@@ -58,7 +58,7 @@ export function skin(kind, o = {}) {
     p.alphaTest = 0.45
     p.side = T.DoubleSide
   }
-  const m = lambert(p, { key: 'scan' + (e.alpha ? 'a' : '') + (s ? 'g' + s : '') + (o.key || ''), gloss: s?.[0], sharp: s?.[1], rim: 0.25, veil: o.veil, extra: o.extra })
+  const m = lambert(p, { key: 'scan' + (e.alpha ? 'a' : '') + (s ? 'g' + s : '') + (o.key || ''), gloss: s?.[0], sharp: s?.[1], rim: 0.25, veil: !e.big, extra: o.extra })
   skins.set(key, m)
   return m
 }
@@ -138,11 +138,23 @@ function bloom() {
       k = cos(a),
       up = i % 2 ? 0.05 : 0.0
     const at = (r, w, h) => [tx + s * r + k * w, ty + h, tz + k * r - s * w]
-    const A = push(...at(0.04, 0, 0), 0.55, 0.5, 0.45),
-      B = push(...at(0.2, 0.075, 0.075 + up), 0.95, 0.95, 0.95, s * -0.3, 1, k * -0.3),
-      C = push(...at(0.2, -0.075, 0.075 + up), 0.95, 0.95, 0.95, s * -0.3, 1, k * -0.3),
-      D = push(...at(0.34, 0, 0.05 + up), 1.1, 1.1, 1.1, s * 0.3, 1, k * 0.3)
-    idx.push(A, B, C, C, B, D)
+    // Rounded petals: narrow foot, wide belly, a soft tip that curls down.
+    const base = push(...at(0.04, 0, 0), 0.5, 0.46, 0.42)
+    let row = null
+    for (const [r, w, h, l] of [
+      [0.13, 0.05, 0.045, 0.78],
+      [0.22, 0.078, 0.078, 0.95],
+      [0.3, 0.066, 0.078, 1.05],
+    ]) {
+      const mid = push(...at(r, 0, h + up - 0.012), l * 0.9, l * 0.9, l * 0.9, s * -0.2, 1, k * -0.2),
+        A = push(...at(r, w, h + up), l, l, l, s * -0.2 + k * 0.3, 1, k * -0.2 - s * 0.3),
+        B = push(...at(r, -w, h + up), l, l, l, s * -0.2 - k * 0.3, 1, k * -0.2 + s * 0.3)
+      if (row) idx.push(row[0], A, row[1], row[1], A, mid, row[1], mid, row[2], row[2], mid, B)
+      else idx.push(base, A, mid, base, mid, B)
+      row = [A, mid, B]
+    }
+    const tip = push(...at(0.352, 0, 0.055 + up), 1.1, 1.1, 1.1, s * 0.5, 1, k * 0.5)
+    idx.push(row[0], tip, row[1], row[1], tip, row[2])
   }
   const top = push(tx, ty + 0.09, tz, -1, 0.8, 0.2),
     ring = []

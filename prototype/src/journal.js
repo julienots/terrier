@@ -46,14 +46,16 @@ export function landbook(g, id, button) {
   <p class="hint">Huit gouttes de rosée donnent 5 points de vie de plus. Touche une terre pour la suivre.</p>${button('mapbig', 'Voir la carte', true)}`
 }
 /* The estate, painted from the real ground. Lit camps open the way to each other. */
-export function estate(g, id, here) {
+export function estate(g, id, button, here, close = false) {
   const s = g.saga,
     p = g.players[id],
-    R = span
+    R = span,
+    r = close ? 230 : R,
+    at = (v) => (close ? Math.max(r - R, Math.min(R - r, v)) : 0)
   const names = lands
     .map((l) => {
       const known = s.seen?.[l.id] || s.camps[l.id]
-      return `<text x="${l.x}" y="${l.z - 2}" text-anchor="middle" font-size="30" fill="${s.freed[l.id] ? '#fffbe2' : '#ffe9b8'}" stroke="#33240f" stroke-width="7" paint-order="stroke" opacity="${known ? 1 : 0.62}" pointer-events="none">${known ? l.label : '?'}</text>`
+      return `<text x="${l.x}" y="${l.z - 2}" text-anchor="middle" font-size="${close ? 22 : 42}" fill="${s.freed[l.id] ? '#fffbe2' : '#ffe9b8'}" stroke="#33240f" stroke-width="${close ? 5 : 9}" paint-order="stroke" opacity="${known ? 1 : 0.62}" pointer-events="none">${known ? l.label : '?'}</text>`
     })
     .join('')
   const hearts = lands
@@ -69,25 +71,27 @@ export function estate(g, id, here) {
     .join('')
   const fires = camps
     .map(
-      (c) => `<g data-camp="${c.id}" transform="translate(${c.x},${c.z})" style="cursor:pointer"><circle r="38" fill="transparent"/>
+      (c) => `<g data-camp="${c.id}" transform="translate(${c.x},${c.z}) scale(${close ? 0.8 : 1.4})" style="cursor:pointer"><circle r="36" fill="transparent"/>
       ${here && s.camps[c.id] ? '<circle r="26" fill="#ffcf6e55"/>' : ''}<circle r="17" fill="${s.camps[c.id] ? '#ffcf63' : '#3d2a1b'}" stroke="#fff1bc" stroke-width="4"/><path d="M0-11Q13 2 3 11Q-10 10 -8 0Q-3 3 0-11" fill="${s.camps[c.id] ? '#b65017' : '#a98a5c'}"/></g>`,
     )
     .join('')
   const drops = s.freed[5] || s.ended ? dew.filter((d) => !s.dew.includes(d.id)).map((d) => `<circle cx="${d.x}" cy="${d.z}" r="6" fill="#d8f6ff" stroke="#2c6577" stroke-width="3"/>`).join('') : ''
   const foxes = g.players
     .slice(0, g.duo ? 2 : 1)
-    .map((q, i) => `<g transform="translate(${q.x},${q.z}) rotate(${180 - (q.angle * 180) / Math.PI})" pointer-events="none"><path d="M0-24L16 18Q0 8 -16 18Z" fill="${i === id ? '#ff7a2c' : '#84cfe8'}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></g>`)
+    .map((q, i) => `<g transform="translate(${q.x},${q.z}) rotate(${180 - (q.angle * 180) / Math.PI}) scale(${close ? 0.8 : 1.5})" pointer-events="none"><path d="M0-24L16 18Q0 8 -16 18Z" fill="${i === id ? '#ff7a2c' : '#84cfe8'}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></g>`)
     .join('')
   const seal = `<g data-camp="cistern" transform="translate(${cistern.x},${cistern.z})" style="cursor:pointer"><circle r="27" fill="${s.ended ? '#7cc8d8' : '#1c1420'}" stroke="${s.ended ? '#fff1bc' : '#c5654a'}" stroke-width="5"/>${s.ended ? '' : '<path d="M-15-9L15 9M-15 9L15-9" stroke="#c5654a" stroke-width="5"/>'}</g>`
   const land = nearest(p, lands)
   const where = Math.hypot(p.x, p.z) < 104 ? 'Le jardin de la souche' : dist(p, cistern) < 60 ? 'La Citerne' : land.name
   return `${tabs('mapbig', [['mapbig', 'Le domaine'], ['atlas', 'La souche']])}
-  <svg id="atlas" class="estate" viewBox="${-R} ${-R} ${R * 2} ${R * 2}" xmlns="http://www.w3.org/2000/svg">
+  <svg id="atlas" class="estate" viewBox="${at(p.x) - r} ${at(p.z) - r} ${r * 2} ${r * 2}" xmlns="http://www.w3.org/2000/svg">
+  <defs><clipPath id="round"><circle cx="${at(p.x)}" cy="${at(p.z)}" r="${r}"/></clipPath></defs><g clip-path="url(#round)">
   ${chart() ? `<image href="${chart()}" x="${-R}" y="${-R}" width="${R * 2}" height="${R * 2}"/>` : `<circle r="${R - 26}" fill="#8d9a5e"/>`}
   <g data-camp="home" transform="translate(-3,0)" style="cursor:pointer"><circle r="26" fill="#80422b" stroke="#fff1bc" stroke-width="4"/><path d="M-13 1L0-12L13 1M-8 0V12H8V0" fill="none" stroke="#fff3ba" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g>
-  ${seal}${hearts}${names}${fires}${drops}${foxes}</svg>
+  ${seal}${hearts}${names}${fires}${drops}${foxes}</g></svg><div class="legend">
   <p><b>${where}</b> · ${s.camps.filter(Boolean).length}/9 fanaux · ${s.dew.length}/${dew.length} rosées</p>
-  <p class="hint">${here ? 'Touche un fanal allumé ou la souche pour voyager.' : 'Touche un lieu pour le suivre. On voyage d’un fanal allumé à l’autre.'}</p>`
+  <p class="hint">${here ? 'Touche un fanal allumé ou la souche pour voyager.' : 'Touche un lieu pour le suivre. On voyage d’un fanal allumé à l’autre.'}</p>
+  ${button(close ? 'mapbig' : 'mapnear', close ? 'Tout le domaine' : 'Près de moi')}${button('guide', 'Objectif', true)}${button('lands', 'Les huit terres')}</div>`
 }
 export function journal(g, id, button) {
   const next = quest(g, g.players[id])

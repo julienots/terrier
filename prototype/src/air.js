@@ -36,7 +36,7 @@ vec3 throughAir(vec3 col,vec3 w,vec3 eye){
     float edge=length(q)+3.*sin(q.x*.31+q.y*.17)+2.*sin(q.y*.43);
     float sick=air[7].w*smoothstep(air[7].z-9.,air[7].z+3.,edge);
     float l=luma(col);
-    col=mix(col,vec3(l*.80+.004,l*.74+.004,l*.84+.009),sick*.72);
+    col=mix(col,vec3(l*.84+.004,l*.80+.004,l*.82+.007),sick*.72);
     float ring=smoothstep(8.,0.,abs(edge-air[7].z))*step(1.,air[7].z);
     col+=vec3(1.,.78,.32)*ring*ring*(.25+l*2.);
   }
