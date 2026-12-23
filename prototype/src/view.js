@@ -208,7 +208,7 @@ export async function makeView(canvas, tell = async () => {}) {
     }
     Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half })
     sun.shadow.camera.updateProjectionMatrix()
-    avatars.forEach((a) => a.userData.setDetail([8, 11, 16][quality]))
+    avatars.forEach((a) => a.userData.setDetail([7, 11, 16][quality]))
   }
   dress()
   resize()
@@ -558,7 +558,7 @@ export async function makeView(canvas, tell = async () => {}) {
     trees.update(player, frustum, camera.position)
     scenery.update(g, player, frustum, camera.position, clock, dt)
     grass.update(player, { x: look.x / flat, z: look.z / flat }, [
-      [0.6, 0.42, 0],
+      [0.52, 0.32, 0],
       [0.9, 0.72, 0.55],
       [1, 1, 1],
     ][quality])

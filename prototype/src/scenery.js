@@ -71,6 +71,49 @@ const matrixOf = (x, y, z, turn, s, tilt = 0, roll = 0) => {
   return dummy.matrix.toArray()
 }
 
+// Tip a fallen object until its weight stops going down: that is how it would lie.
+const fallen = { pot: 1, can: 1, hammer: 1, watering: 1, watch: 1 }
+function settle(v, g) {
+  const at = g.attributes.position,
+    step = Math.max(1, Math.floor(at.count / 260)),
+    mid = g.boundingSphere.center
+  const weight = (t) => {
+    const c = cos(t),
+      s = sin(t)
+    let low = 1e9
+    for (let i = 0; i < at.count; i += step) low = Math.min(low, at.getY(i) * c - at.getZ(i) * s)
+    return mid.y * c - mid.z * s - low
+  }
+  let t = v.tilt,
+    here = weight(t)
+  for (const way of [0.02, -0.02])
+    for (let i = 0; i < 40; i++) {
+      const next = weight(t + way)
+      if (next >= here) break
+      t += way
+      here = next
+    }
+  return t
+}
+// Rest an object on the ground it really touches, whatever its tilt and the slope.
+function seat(v, g) {
+  const at = g.attributes.position,
+    step = Math.max(1, Math.floor(at.count / 420)),
+    p = new T.Vector3(),
+    gap = []
+  dummy.matrix.fromArray(matrixOf(v.x, 0, v.z, v.turn, v.s, v.tilt || 0))
+  for (let i = 0; i < at.count; i += step) {
+    p.fromBufferAttribute(at, i).applyMatrix4(dummy.matrix)
+    gap.push([p.y - height(p.x, p.z), p.y])
+  }
+  gap.sort((a, b) => a[0] - b[0])
+  if (v.tilt) return -gap[Math.floor(gap.length * 0.012)][0] - 0.06 * v.s - (v.sunk || 0)
+  // Upright: bury the rim until its high side touches too.
+  const low = Math.min(...gap.map((k) => k[1])),
+    rim = gap.filter((k) => k[1] < low + 0.18 * v.s)
+  return -Math.min(rim[Math.floor(rim.length * 0.8)][0], rim[0][0] + 1.1 * v.s) - 0.05
+}
+
 /* ---- small plants ---- */
 const petals = [
   [0xf6c93a, 0xffffff, 0xf08a2c],
@@ -384,12 +427,12 @@ export function makeScenery(scene, glow, low) {
   /* ---- giant objects ---- */
   const list = props
     .filter((v) => scans[v.kind])
-    .map((v) => {
-      const e = scans[v.kind],
-        g = scan(v.kind),
+    .map((o) => {
+      const g = scan(o.kind),
+        v = o.tilt && fallen[o.kind] ? { ...o, tilt: settle(o, g) } : o,
         R = g.boundingSphere.radius * v.s
       const lie = v.kind === 'ship' ? PI / 2 : 0
-      const base = v.float ? waterLevel - 0.9 : height(v.x, v.z) - 0.12 + (v.lift || 0)
+      const base = v.float ? waterLevel + 2.7 * v.s : v.lift < 0 || v.kind === 'ship' || v.kind === 'pier' ? height(v.x, v.z) - 0.12 + (v.lift || 0) : seat(v, g)
       dummy.rotation.order = 'YXZ'
       const m = matrixOf(v.x, base, v.z, v.turn + lie, v.s, v.kind === 'ship' ? 0 : v.tilt || 0, v.kind === 'ship' ? v.tilt || 0 : 0)
       return { ...v, m, base, R, top: g.boundingSphere.center.y * v.s, reach: min(430, 70 + R * 13) }

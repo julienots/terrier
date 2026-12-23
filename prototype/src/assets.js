@@ -21,6 +21,8 @@ export function scan(name) {
     st = new Float32Array(uv.length)
   for (let i = 0; i < p.length; i++) at[i] = (p[i] / 32767) * e.s
   for (let i = 0; i < uv.length; i++) st[i] = (uv[i] / 65535) * e.uv[1] + e.uv[0]
+  // The teapot was scanned with its lid held up: put it back on.
+  if (name === 'tea') for (let i = 1; i < at.length; i += 3) if (at[i] > 8.2) at[i] -= 4.35
   g.setAttribute('position', new T.BufferAttribute(at, 3))
   g.setAttribute('normal', new T.BufferAttribute(view(scanBytes, Int8Array, e.nr), 3, true))
   g.setAttribute('uv', new T.BufferAttribute(st, 2))

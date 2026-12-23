@@ -206,7 +206,7 @@ const around = (l, along, side) => {
   put('pot', ...around(prairie, -44, 30), 0.8, 1, { tilt: 1.42, lift: 4 })
   put('ball', ...around(prairie, 58, -40), 0, 1.3)
   put('basket', ...around(verger, 40, 26), 0.5, 1.15)
-  put('ladle', ...around(verger, -50, 34), 0.4)
+  put('watering', ...around(verger, -50, 34), 0.4, 1.1)
   for (let i = 0; i < 17; i++) {
     const a = i * 2.4,
       d = 17 + i * 4.4
@@ -217,12 +217,12 @@ const around = (l, along, side) => {
     if (i % 3 === 0 && open(u, v)) put('pears', u, v, i * 1.7, 1.25)
   }
   put('ship', 331, -28, 0.9, 0.62, { tilt: 0.24, lift: -1.4 })
-  put('duck', 372, -78, 2.2, 1.7, { float: true })
-  put('duck', 300, -14, 5.2, 1.1, { float: true })
+  put('duck', 372, -78, 2.2, 0.72, { float: true })
+  put('duck', 300, -14, 5.2, 0.52, { float: true })
   put('pier', 287, -52, 1.75, 0.52, { lift: 0.4 })
   put('toolbox', ...around(cabane, -6, -30), 0.7, 1.05)
   put('hammer', ...around(cabane, 30, 44), 1.9, 1.3, { tilt: 1.5, lift: 0.8 })
-  put('saw', ...around(cabane, 58, -28), 0.4, 1.1, { tilt: 1.2, lift: 1.5 })
+  put('saw', ...around(cabane, 58, -28), 0.4, 1.1, { tilt: 1.2, sunk: 2.2 })
   put('oil', ...around(cabane, -40, 22), 0.3, 1.1)
   put('can', ...around(cabane, -46, -14), 1.1, 1.6, { tilt: 1.5, lift: 2 })
   put('can', ...around(cabane, 46, 10), 2, 1.6)
@@ -238,7 +238,7 @@ const around = (l, along, side) => {
   put('trowel', ...around(sable, 40, -34), 0.4, 1.5, { tilt: 0.42, lift: -1.4 })
   put('tyre', ...around(sable, 70, 44), 0.7, 1, { tilt: 0.36, lift: -3 })
   put('ball', ...around(sable, -40, -26), 0.7, 1.5)
-  put('duck', ...around(sable, 52, 12), 4.2, 1.5, { tilt: 0.3, lift: -0.5 })
+  put('duck', ...around(sable, 52, 12), 4.2, 0.62, { tilt: 0.24, sunk: 1 })
   put('tea', ...around(gouter, 0, -34), 0.7, 1.25)
   put('books', ...around(gouter, 34, 36), 0.5, 0.95)
   put('watch', ...around(gouter, -34, 30), 1.1, 3.3, { tilt: -1.25, lift: 1.5 })
@@ -269,7 +269,6 @@ export const footprints = {
     [-4.4, 0, 5],
     [4.4, 0, 5],
   ],
-  ladle: [],
   apple: [[0, 0, 1.5]],
   pears: [[0, 0, 2.2]],
   ship: [
@@ -277,7 +276,10 @@ export const footprints = {
     [0, -3, 7],
     [0, 8, 6],
   ],
-  duck: [[0, 0, 1.9]],
+  duck: [
+    [0, -2.4, 3.6],
+    [0, 1.8, 4],
+  ],
   pier: [],
   toolbox: [
     [-5.4, 0, 5],
