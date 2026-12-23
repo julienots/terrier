@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import { options } from './build.js'
 const dir = await mkdtemp(new URL('dist/.test-', import.meta.url).pathname)
-const files = ['game.test.js', 'saga.test.js']
+const files = ['game.test.js', 'saga.test.js', 'robot.test.js']
 await build({
   ...options,
   minify: false,

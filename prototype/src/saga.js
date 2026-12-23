@@ -42,6 +42,7 @@ export const newSaga = () => ({
   fight: null,
   thorn: null,
   dens: {},
+  tries: {},
   seen: Array(8).fill(false),
   ended: false,
 })
@@ -49,8 +50,11 @@ export function mergeSaga(old) {
   const s = { ...newSaga(), ...old, fight: null, thorn: null }
   for (const k of ['camps', 'roots', 'woken', 'freed', 'seen']) if (!Array.isArray(s[k])) s[k] = newSaga()[k]
   s.dens = { ...s.dens }
+  s.tries = { ...s.tries }
   return s
 }
+// Each lost duel softens the next one a little: nobody stays stuck on a heart.
+const mercy = (g, land) => 1 - min(0.5, 0.12 * (g.saga.tries[land] || 0))
 export const liberated = (g) => g.saga.freed.filter(Boolean).length
 export const stamina = (g) => 100 + (g.saga.freed[1] ? 25 : 0) + 5 * Math.floor(g.saga.dew.length / 8)
 export const power = (g) => (g.saga.freed[3] ? 1.5 : 1) * (g.saga.ended ? 1.5 : 1)
@@ -156,7 +160,7 @@ export function strike(g, target, v) {
     target.clang = (target.clang || 0) + 1
     return
   }
-  target.hp = max(0, target.hp - v * (target.open > 0 ? 1 : 0.3))
+  target.hp = max(0, target.hp - v * (target.open > 0 ? 1 : 0.2))
   target.flash = 0.18
 }
 
@@ -166,7 +170,7 @@ const scores = ['RSRO', 'SSRO', 'RLSO', 'LRLO', 'RLRSO', 'ISLO', 'SLBO', 'SIRBO'
 const speech = ['Saute par-dessus l’onde !', 'Sors des cercles !', 'Décale-toi de la ligne !', 'Des ronceaux !', 'Saute le bras !', 'Le Cœur s’ouvre. Frappe !']
 function awaken(g, l) {
   const n = liberated(g),
-    hp = Math.round((340 + 62 * n) * (g.duo ? 1.5 : 1))
+    hp = Math.round((700 + 105 * n) * (g.duo ? 1.5 : 1))
   g.saga.fight = {
     kind: 'heart',
     land: l.id,
@@ -189,7 +193,7 @@ function awaken(g, l) {
   notify(g, 'Le Cœur s’éveille. ' + speech[0], 196)
 }
 function awakenMother(g) {
-  const hp = Math.round(1050 * (g.duo ? 1.5 : 1))
+  const hp = Math.round(1700 * (g.duo ? 1.5 : 1))
   g.saga.fight = {
     kind: 'mother',
     land: 8,
@@ -217,11 +221,11 @@ function cast(g, f, key, crowd) {
   const quick = 1 + f.rage * 0.22,
     r = (k) => hash(g.nextEnemy + k, f.step, 17)
   if (key === 'R') f.hz.push({ k: 'ring', x: f.x, z: f.z, t: -0.85, v: 8.6 * quick, end: 24 })
-  if (key === 'R' && f.rage > 1) f.hz.push({ k: 'ring', x: f.x, z: f.z, t: -1.75, v: 8.6 * quick, end: 24 })
+  if (key === 'R' && f.rage > 1) f.hz.push({ k: 'ring', x: f.x, z: f.z, t: -2, v: 8.6 * quick, end: 24 })
   if (key === 'S')
     for (let wave = 0; wave < 2 + f.rage; wave++)
       crowd.forEach((p, i) => {
-        f.hz.push({ k: 'spot', x: p.x, z: p.z, r: 2.5, t: -1.05 - wave * 0.62, follow: wave ? g.players.indexOf(p) : -1 })
+        f.hz.push({ k: 'spot', x: p.x, z: p.z, r: 2.3, t: -1.1 - wave * 0.62, follow: wave ? g.players.indexOf(p) : -1 })
         for (let j = 0; j < 3; j++) {
           const a = r(i * 9 + j + wave * 5) * PI * 2,
             d = 5 + 5 * r(j + 31 + wave)
@@ -231,7 +235,7 @@ function cast(g, f, key, crowd) {
   if (key === 'L')
     crowd.forEach((p) => {
       const a = atan2(p.x - f.x, p.z - f.z)
-      for (const o of f.rage ? [-0.5, 0, 0.5] : [0]) f.hz.push({ k: 'line', x: f.x, z: f.z, a: a + o, t: -0.95, r: 1.35, end: 23 })
+      for (const o of f.rage ? [-0.8, 0, 0.8] : [0]) f.hz.push({ k: 'line', x: f.x, z: f.z, a: a + o, t: -1, r: 1.2, end: 23 })
     })
   if (key === 'B') {
     const p = crowd[0] || f,
@@ -245,14 +249,18 @@ function cast(g, f, key, crowd) {
       spawn(g, 'imp', f.x + 9 * sin(a), f.z + 9 * cos(a), { brood: true, s: 'rise', t: 0.8 })
     }
   }
-  if (key === 'O') f.open = 5.6
+  if (key === 'O') {
+    f.open = 5.6
+    // Its sap spills over the ring: a breath of life for whoever is still standing.
+    crowd.forEach((p) => (p.hp = min(max(p.hp, stamina(g)), p.hp + 14)))
+  }
 }
 const beats = { R: 2.5, S: 3, L: 1.9, I: 2.2, B: 3.4, O: 5.7 }
 function struck(h, p) {
   const dx = p.x - h.x,
     dz = p.z - h.z,
     d = hypot(dx, dz)
-  if (h.k === 'ring') return h.t > 0 && Math.abs(d - h.t * h.v) < 0.75 && p.y < 0.55
+  if (h.k === 'ring') return h.t > 0 && Math.abs(d - h.t * h.v) < 0.6 && p.y < 0.5
   if (h.k === 'spot') return h.t > 0 && h.t < 0.18 && d < h.r && p.y < 1.8
   if (h.k === 'line') {
     const along = dx * sin(h.a) + dz * cos(h.a),
@@ -274,6 +282,7 @@ function advanceFight(g, players, dt) {
   f.alone = crowd.length ? 0 : f.alone + dt
   if (f.alone > 5) {
     s.fight = null
+    s.tries[f.land] = (s.tries[f.land] || 0) + 1
     g.enemies = g.enemies.filter((e) => !e.brood)
     notify(g, f.kind === 'mother' ? 'La Ronce se referme. Reviens par la Citerne.' : 'Le Cœur se rendort. Reviens le défier.', 147)
     return
@@ -313,7 +322,7 @@ function advanceFight(g, players, dt) {
     h.t += dt
     if (h.k === 'arm' && h.t > 0) h.a += h.v * dt
     for (const p of crowd)
-      if (struck(h, p)) hurt(g, p, f.kind === 'mother' ? 17 : 13 + liberated(g), h.k === 'spot' || h.k === 'arm' ? null : f)
+      if (struck(h, p)) hurt(g, p, Math.round((f.kind === 'mother' ? 15 : 9 + liberated(g) * 0.8) * mercy(g, f.land)), h.k === 'spot' || h.k === 'arm' ? null : f)
   }
   f.hz = f.hz.filter((h) => h.t < longevity(h))
   if (f.hp > 0) return
@@ -399,7 +408,7 @@ function advanceWild(g, players, dt) {
       }
     } else if (e.s === 'lunge') {
       step(f.dash)
-      if (!e.bit && target && d < 1.45 && target.y < 1.3) e.bit = hurt(g, target, f.bite + liberated(g), e)
+      if (!e.bit && target && d < 1.45 && target.y < 1.3) e.bit = hurt(g, target, e.brood && s.fight ? Math.round((f.bite - 1) * mercy(g, s.fight.land)) : f.bite + liberated(g), e)
       if (e.t <= 0) {
         e.s = 'chase'
         e.t = f.rest * (0.8 + 0.4 * hash(e.id, Math.round(g.time), 5))

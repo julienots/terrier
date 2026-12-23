@@ -6,7 +6,8 @@ import { gzipSync } from 'node:zlib'
 const bytes = Buffer.from(await bundle()),
   compressed = gzipSync(bytes)
 const server = createServer((req, res) => {
-  if (req.url !== '/' && req.url !== '/Terrier.html') {
+  const path = req.url.split('?')[0]
+  if (path !== '/' && path !== '/Terrier.html') {
     res.writeHead(404)
     res.end()
     return
