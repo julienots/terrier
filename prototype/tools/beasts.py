@@ -480,9 +480,124 @@ def knot():
     b.ell((0, 1.0, 0), (.55, .6, .55), 'root', 0xff5a20, k=.05, fur=1.)
     def paint(v, n, c, fur, part): return np.clip(np.where(fur > .5, 1.2, 1 + .5 * fbm(v, 9))[:, None] * c, 0, 1), np.where(fur > .5, 1, .5 * smooth(.4, .6, fbm(v, 2.4)))
     return b, b.grow(.048, 3400, paint, lambda p, part: -.03 * fbm(p, 11))
-for n, f in dict(spider=spider, slug=slug, imp=imp, beetle=beetle, heart=heart, vine=vine, knot=knot).items():
+# ------------------------------------------------------------------ the night grows: wasp, centipede, giant, and the field mice of the garrison.
+def wasp():
+    b = Body(); b.bone('body', (0, .8, 0)); b.bone('head', (0, .82, .42), 'body'); b.bone('belly', (0, .8, -.24), 'body'); b.bone('tail', (0, .66, -.86), 'belly')
+    black, amber = 0x1b1720, 0xd98a1e
+    b.ell((0, .82, .06), (.27, .27, .34), 'body', black, k=.05, fur=0)
+    b.ell((0, .95, -.02), (.19, .15, .24), 'body', 0x5a3320, k=.05, fur=0)
+    b.cap((0, .8, -.2), (0, .78, -.36), .07, .08, 'belly', black, k=.04, fur=0)
+    b.ell((0, .74, -.66), (.25, .25, .40), 'belly', amber, k=.05, fur=0)
+    b.cap((0, .68, -.88), (0, .5, -1.22), .2, .06, 'tail', amber, k=.08, fur=0)
+    b.cap((0, .5, -1.22), (0, .34, -1.42), .035, .004, 'tail', 0x0d0a10, k=.02, fur=0)
+    b.ell((0, .80, .52), (.21, .2, .16), 'head', black, k=.04, fur=0)
+    for s, k in ((-1, 'L'), (1, 'R')):
+        b.ell((s * .15, .86, .56), (.085, .13, .1), 'head', 0xff4a1c, k=.012, fur=1.)
+        b.cap((s * .06, .95, .6), (s * .14, 1.14, .8), .022, .016, 'head', black, k=.02, fur=0); b.cap((s * .14, 1.14, .8), (s * .2, 1.1, 1.0), .016, .01, 'head', black, k=.01, fur=0)
+        b.cap((s * .06, .68, .62), (s * .02, .58, .7), .03, .008, 'head', 0x8a4a1c, k=.015, fur=0)
+        for i in range(3):
+            z = .26 - i * .22; n = f'leg{k}{i}'; b.bone(n, (s * .16, .64, z), 'body')
+            b.cap((s * .15, .66, z), (s * .36, .5, z - .06), .035, .028, n, black, k=.03, fur=0); b.cap((s * .36, .5, z - .06), (s * .3, .2, z - .22), .026, .012, n, 0x6a3c18, k=.015, fur=0)
+    def paint(v, n, c, fur, part):
+        x, y, z = v.T
+        d = z * .8 + (y - .74) * -.35
+        band = smooth(-.12, .12, np.sin(d * 25)) * (z < -.4)
+        c = c * (1 - band[:, None]) + rgb(0x17131c) * band[:, None]
+        return np.clip(c * (1 + .2 * fbm(v, 30))[:, None], 0, 1), np.where(fur > .75, fur, 0)
+    return b, b.grow(.0165, 3600, paint)
+def pede():
+    b = Body(); N = 9; Z = [.95 - .38 * i for i in range(N)]
+    for i, z in enumerate(Z): b.bone(f's{i}', (0, .34, z), None if i == 0 else f's{i-1}')
+    for i, z in enumerate(Z):
+        r = .30 - .012 * abs(i - 2.5)
+        b.ell((0, .36, z - .06), (r, .2, .24), f's{i}', 0x6a2320 if i % 2 else 0x54201f, k=.03, fur=0)
+        b.ell((0, .43, z - .08), (r * .86, .17, .2), f's{i}', 0x8a3224, k=.02, fur=0)
+        for s, k in ((-1, 'L'), (1, 'R')):
+            n = f'{k}{i}'; b.bone(n, (s * r * .8, .3, z - .05), f's{i}')
+            b.cap((s * r * .8, .3, z - .05), (s * (r + .26), .36, z - .02), .05, .035, n, 0xb8641e, k=.03, fur=0); b.cap((s * (r + .26), .36, z - .02), (s * (r + .4), .02, z - .1), .034, .01, n, 0xd68a2c, k=.015, fur=0)
+        if i % 2 == 0 and i: thorn(b, (0, .56, z - .1), (0, 1, -.5), .2, f's{i}')
+    b.ell((0, .38, 1.1), (.3, .2, .24), 's0', 0x8a2a1c, k=.05, fur=0)
+    for s in (-1, 1):
+        b.cap((s * .2, .3, 1.2), (s * .3, .2, 1.46), .07, .05, 's0', 0x3a1414, k=.03, fur=0); b.cap((s * .3, .2, 1.46), (s * .06, .16, 1.62), .048, .006, 's0', 0x120a0c, k=.01, fur=0)
+        b.cap((s * .12, .5, 1.24), (s * .34, .78, 1.6), .03, .02, 's0', 0xb8641e, k=.02, fur=0); b.cap((s * .34, .78, 1.6), (s * .52, .7, 1.98), .02, .008, 's0', 0xd68a2c, k=.01, fur=0)
+        b.ell((s * .19, .47, 1.24), (.06, .05, .05), 's0', 0xffa02a, k=.01, fur=1.); b.ell((s * .1, .52, 1.27), (.035, .03, .03), 's0', 0xffa02a, k=.008, fur=1.)
+    for s in (-1, 1): b.cap((s * .1, .34, Z[-1] - .18), (s * .24, .3, Z[-1] - .62), .045, .01, f's{N-1}', 0xb8641e, k=.02, fur=0)
+    def paint(v, n, c, fur, part):
+        x, y, z = v.T; rim = smooth(.02, .0, np.abs(((.95 - z) / .38 + .5) % 1 - .5) * .38 - .0) * (y > .4)
+        c = c * (1 + .3 * fbm(v, 22))[:, None] * (1 - .5 * rim[:, None])
+        return np.clip(c, 0, 1), np.where(fur > .75, fur, 0)
+    return b, b.grow(.02, 5200, paint)
+def brute():
+    b = Body(); b.bone('body', (0, .45, 0)); b.bone('head', (0, .66, .02), 'body')
+    bark, bark2 = 0x4a3424, 0x2e1f1a
+    b.ell((0, .54, -.03), (.27, .27, .22), 'body', bark, k=.1, fur=0); b.ell((0, .72, -.1), (.33, .2, .2), 'body', bark, k=.1, fur=0)
+    b.ell((0, .86, .1), (.17, .15, .16), 'head', bark, k=.07, fur=0); b.ell((0, .77, .19), (.15, .09, .09), 'head', bark2, k=.05, fur=0)
+    b.ell((0, .56, .175), (.1, .12, .05), 'body', 0xff4a14, k=.012, fur=1.)
+    for s, k in ((-1, 'L'), (1, 'R')):
+        b.ell((s * .075, .88, .235), (.036, .026, .022), 'head', 0xffb040, k=.006, fur=1.)
+        b.cap((s * .13, .94, .2), (s * .02, .905, .25), .034, .026, 'head', bark2, k=.02, fur=0)
+        b.cap((s * .09, .74, .25), (s * .1, .83, .32), .022, .004, 'head', 0xc9b083, k=.01, fur=0)
+        b.bone('arm' + k, (s * .27, .70, 0), 'body'); b.bone('fore' + k, (s * .45, .46, .06), 'arm' + k); b.bone('hand' + k, (s * .5, .2, .14), 'fore' + k)
+        b.cap((s * .25, .72, 0), (s * .45, .46, .06), .1, .075, 'arm' + k, bark, k=.07, fur=0); b.cap((s * .45, .46, .06), (s * .5, .2, .14), .08, .1, 'fore' + k, bark2, k=.04, fur=0)
+        b.ell((s * .5, .13, .15), (.12, .11, .12), 'hand' + k, bark, k=.04, fur=0)
+        for j in (-1, 0, 1): b.cap((s * .5 + .06 * j, .1, .23), (s * .5 + .07 * j, .01, .3), .032, .006, 'hand' + k, 0x1d1012, k=.02, fur=0)
+        b.bone('thigh' + k, (s * .12, .36, 0), 'body'); b.bone('shin' + k, (s * .17, .20, .07), 'thigh' + k); b.bone('foot' + k, (s * .16, .05, -.02), 'shin' + k)
+        b.cap((s * .12, .38, 0), (s * .17, .20, .07), .095, .075, 'thigh' + k, bark, k=.05, fur=0); b.cap((s * .17, .20, .07), (s * .16, .05, -.02), .075, .07, 'shin' + k, bark2, k=.03, fur=0); b.cap((s * .16, .04, -.02), (s * .18, .03, .15), .065, .04, 'foot' + k, bark2, k=.03, fur=0)
+        thorn(b, (s * .3, .84, -.06), (s * .9, 1, -.2), .26, 'body')
+    for i in range(9):
+        a = i * .8 - 3.2; thorn(b, (.2 * math.sin(a), .84 + .03 * (i % 3), -.2 - .04 * (i % 2)), (math.sin(a) * .8, .8, -.8), .18 + .1 * (i % 2), 'body')
+    for (x, y, z, r) in ((.14, .93, -.17, .1), (-.1, .95, -.2, .075), (.02, .9, -.27, .06)):
+        b.cap((x, y - .1, z), (x, y, z), .028, .026, 'body', 0xd8c8a0, k=.02, fur=0); b.ell((x, y + .01, z), (r, r * .55, r), 'body', 0xb8432a, k=.012, fur=0)
+    def paint(v, n, c, fur, part):
+        g = 1 + .4 * np.sin(v[:, 1] * 60 + 5 * fbm(v, 12)) * .5; moss = smooth(.1, .5, fbm(v, 7)) * (n[:, 1] > .35) * (fur < .5) * (c[:, 0] < .2)
+        c = c * np.where(fur > .7, 1, g)[:, None]; c = c * (1 - .7 * moss[:, None]) + rgb(0x55702a) * .7 * moss[:, None]
+        return np.clip(c, 0, 1), np.where(fur > .7, fur, 0)
+    return b, b.grow(.0145, 4600, paint, lambda p, part: -.008 * np.sin(p[..., 1] * 60 + 5 * fbm(p, 12)))
+def mouse():
+    b = Body(); b.bone('body', (0, .30, 0)); b.bone('chest', (0, .50, .01), 'body'); b.bone('head', (0, .72, .04), 'chest')
+    coat, pale, pink = 0x9a6a3c, 0xe6d2ac, 0xd99a8a
+    b.ell((0, .33, -.01), (.17, .19, .155), 'body', coat, k=.07, fur=0); b.ell((0, .50, .0), (.135, .15, .12), 'chest', coat, k=.08, fur=0)
+    b.ell((0, .36, .07), (.12, .17, .1), 'body', pale, k=.04, fur=0)
+    b.ell((0, .76, .06), (.155, .14, .16), 'head', coat, k=.05, fur=0); b.cap((0, .73, .15), (0, .70, .30), .095, .035, 'head', coat, k=.06, fur=0)
+    b.cap((0, .70, .14), (0, .675, .27), .085, .034, 'head', pale, k=.03, fur=0); b.ell((0, .705, .325), (.028, .024, .022), 'head', 0x5a2a28, k=.008, fur=0)
+    # tunic of a sewn leaf, a cord belt and a cloth scarf
+    b.ell((0, .36, .012), (.192, .168, .19), 'body', 0x5d7a34, k=.05, fur=0, part=1); b.ell((0, .5, .01), (.156, .136, .15), 'chest', 0x6d8a3c, k=.08, fur=0, part=1)
+    for i in range(18):
+        f = lambda i, r=.185, y=.33: (r * math.sin(i * math.pi / 9), y, r * .93 * math.cos(i * math.pi / 9)); b.cap(f(i), f(i + 1), .018, .018, 'body', 0xc9a464, k=.01, fur=0, part=1)
+    for i in range(16):
+        f = lambda i: (.12 * math.sin(i * math.pi / 8), .625, .115 * math.cos(i * math.pi / 8) + .015); b.cap(f(i), f(i + 1), .036, .036, 'chest', 0xc4452a, k=.02, fur=0, part=1)
+    b.cap((-.07, .6, -.1), (-.1, .42, -.19), .04, .03, 'chest', 0xb23c26, k=.02, fur=0, part=1)
+    # acorn cap
+    b.ell((0, .865, .03), (.15, .085, .15), 'head', 0x7a5228, k=.02, fur=0, part=1); b.cap((0, .93, .02), (.01, 1.0, -.01), .02, .014, 'head', 0x54361a, k=.02, fur=0, part=1)
+    for s, k in ((-1, 'L'), (1, 'R')):
+        b.bone('ear' + k, (s * .12, .85, .0), 'head'); b.ell((s * .185, .92, -.01), (.1, .105, .028), 'ear' + k, coat, k=.03, fur=0); b.ell((s * .187, .92, .012), (.074, .08, .022), 'ear' + k, pink, k=.01, fur=0)
+        b.ell((s * .082, .79, .178), (.032, .037, .026), 'head', 0x120c10, k=.004, fur=0); b.ell((s * .074, .805, .2), (.009, .009, .006), 'head', 0xffffff, k=.001, fur=0)
+        b.bone('arm' + k, (s * .12, .56, .02), 'chest'); b.bone('fore' + k, (s * .21, .44, .04), 'arm' + k); b.bone('hand' + k, (s * .22, .33, .12), 'fore' + k)
+        b.cap((s * .11, .56, .02), (s * .21, .44, .04), .05, .04, 'arm' + k, coat, k=.04, fur=0); b.cap((s * .21, .44, .04), (s * .22, .33, .12), .038, .03, 'fore' + k, coat, k=.02, fur=0); b.ell((s * .22, .315, .135), (.036, .034, .04), 'hand' + k, pink, k=.02, fur=0)
+        b.bone('thigh' + k, (s * .09, .25, 0), 'body'); b.bone('shin' + k, (s * .13, .14, .05), 'thigh' + k); b.bone('foot' + k, (s * .115, .035, -.02), 'shin' + k)
+        b.cap((s * .09, .25, 0), (s * .13, .14, .05), .078, .05, 'thigh' + k, coat, k=.04, fur=0); b.cap((s * .13, .14, .05), (s * .115, .04, -.02), .042, .03, 'shin' + k, coat, k=.02, fur=0); b.cap((s * .115, .03, -.03), (s * .125, .025, .12), .032, .022, 'foot' + k, pink, k=.02, fur=0)
+    T = [(0, .22, -.13), (0, .13, -.28), (.03, .12, -.46), (0, .2, -.62), (-.02, .34, -.7)]
+    for i in range(4): b.bone(f't{i}', T[i], 'body' if i == 0 else f't{i-1}'); b.cap(T[i], T[i + 1], .036 - .007 * i, .029 - .007 * i, f't{i}', pink, k=.03, fur=0)
+    def paint(v, n, c, fur, part):
+        if part == 0: return np.clip(c * (1 + .3 * fbm(v, 46) * (c[:, 0] > .02))[:, None], 0, 1), np.zeros(len(v))
+        cap = (v[:, 1] > .82); g = 1 + np.where(cap, .5 * np.sin(np.arctan2(v[:, 0], v[:, 2] - .03) * 14) * np.sin(v[:, 1] * 130), .25 * np.sin(v[:, 1] * 95))
+        return np.clip(c * g[:, None], 0, 1), np.zeros(len(v))
+    return b, b.grow(.0115, 0, paint, parts={0: 4200, 1: 1700})
+for n, f in dict(spider=spider, slug=slug, imp=imp, beetle=beetle, heart=heart, vine=vine, knot=knot, wasp=wasp, pede=pede, brute=brute, mouse=mouse).items():
     if want(n): pack(n, *f())
 
-tag = 'beasts' if not only else 'part'
+# A partial run is merged into the pack that already exists in the folder.
+if only and os.path.exists(f'{out}/beasts.json'):
+    old = json.load(open(f'{out}/beasts.json')); raw = zlib.decompress(open(f'{out}/beasts.bin', 'rb').read()); fresh, entries, new = bytes(blob), {}, entries
+    blob = bytearray()
+    for src, group in ((raw, {k: v for k, v in old.items() if k not in new}), (fresh, new)):
+        for name, e in group.items():
+            e = dict(e)
+            for key, size in dict(p=2, nr=1, c=1, d=1, b=1, w=1, i=2).items():
+                at, n = e[key]
+                while len(blob) % 4: blob.append(0)
+                e[key] = [len(blob), n]; blob.extend(src[at:at + n * size])
+            entries[name] = e
+tag = 'beasts'
 open(f'{out}/{tag}.bin', 'wb').write(zlib.compress(bytes(blob), 9)); json.dump(entries, open(f'{out}/{tag}.json', 'w'), separators=(',', ':'))
 print('pack', len(blob), os.path.getsize(f'{out}/{tag}.bin'))

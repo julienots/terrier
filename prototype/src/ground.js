@@ -49,6 +49,11 @@ class Field {
     this.tints[k + 3] = byte(o.shade)
     return true
   }
+  // Something was built or removed near the stump: those texels must be read again.
+  forget(cx, cz, r) {
+    for (let i = 0; i < N * N; i++) if (hypot(this.at[i * 2] - cx, this.at[i * 2 + 1] - cz) < r) this.at[i * 2] = 1 << 28
+    this.left = true
+  }
   update(px, pz, limit) {
     const x = whole(px),
       z = whole(pz)

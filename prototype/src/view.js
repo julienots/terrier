@@ -11,6 +11,8 @@ import { makePost } from './post.js'
 import { makeScenery, launcherMaterial } from './scenery.js'
 import { makeSagaView } from './sagaview.js'
 import { makeFx } from './fx.js'
+import { makeFort } from './fort.js'
+import { treasure } from './pieces.js'
 import { fox } from './fox.js'
 import { mount, saddle } from './creatures.js'
 import { outerGarden } from './landscape.js'
@@ -36,6 +38,8 @@ import {
   obstacles,
   landmarks,
   clamp,
+  treasures,
+  yard,
 } from './world.js'
 const { sin, cos, PI, max, min, hypot, exp, abs } = Math
 function glowTexture() {
@@ -125,6 +129,7 @@ export async function makeView(canvas, tell = async () => {}) {
   const updateOutposts = outerGarden(clearing, glow),
     updateWildlife = wildlife(clearing, glow)
   await tell(0.82)
+  const fort = makeFort(scene, clearing, glow, fx, shake, (...a) => listen?.(...a))
   const avatars = [fox(false), fox(true)],
     rides = [mount(0xffffff), mount(0xb8a8ff)]
   avatars.forEach((a) => scene.add(a, a.userData.arc))
@@ -149,8 +154,8 @@ export async function makeView(canvas, tell = async () => {}) {
   /* ---- things to gather ---- */
   const painted = outdoors('prop')
   const piles = Object.fromEntries(
-    ['humus', 'wood', 'fiber', 'grain'].map((type) => {
-      const m = new T.InstancedMesh(resource(type, low).geometry, painted, 48)
+    ['humus', 'wood', 'fiber', 'grain', ...treasures].map((type) => {
+      const m = new T.InstancedMesh((treasures.includes(type) ? treasure(type) : resource(type, low)).geometry, painted, 48)
       m.frustumCulled = false
       m.castShadow = m.receiveShadow = true
       scene.add(m)
@@ -165,7 +170,61 @@ export async function makeView(canvas, tell = async () => {}) {
     g.add(new T.Mesh(new T.TorusGeometry(0.44, 0.033, 6, 25), new T.MeshBasicMaterial({ color: 0xffea99, fog: false })))
     return g
   })
-  const missiles = Array.from({ length: 6 }, () => glow(scene, 0, 0, 0, 0.61, 0xffb850))
+  const missiles = Array.from({ length: 26 }, () => glow(scene, 0, 0, 0, 0.61, 0xffb850))
+  const boulders = new T.InstancedMesh(new T.SphereGeometry(0.27, 10, 7).scale(1.2, 0.85, 0.85), new T.MeshLambertMaterial({ color: 0x9a5a34 }), 8)
+  boulders.frustumCulled = false
+  boulders.castShadow = true
+  scene.add(boulders)
+  const flying = new Map()
+  // Seeds fly straight, darts straighter, fruit stones take the long way over the walls.
+  function shots(g) {
+    let n = 0
+    const live = new Set()
+    missiles.forEach((m, i) => {
+      const a = g.arrows[i]
+      m.visible = !!a && a.k !== 2
+      if (!a) return
+      const full = a.k === 2 ? 0.6 : 0.24,
+        w = clamp(a.t / full, 0, 1),
+        x = a.x * w + a.tx * (1 - w),
+        z = a.z * w + a.tz * (1 - w),
+        start = a.k === 2 ? 1.9 : a.k === 1 ? 1.2 : a.high ? 1.1 : 0.1,
+        y = floor(x, z) + 0.7 + w * start + (a.k === 2 ? 4.2 : 0.4) * sin(w * PI)
+      const key = a.x + ':' + a.z + ':' + a.tx + ':' + a.tz
+      live.add(key)
+      if (!flying.has(key)) {
+        listen?.(a.k === 2 ? 'launch' : a.k ? 'shot' : 'seed', { x: a.x, z: a.z })
+        if (a.k === 1) fx.sparks.add(a.x + (a.tx - a.x) * 0.1, floor(a.x, a.z) + 2.2, a.z + (a.tz - a.z) * 0.1, 0, 0, 0, 0.12, 0.8, 0xffd080, { pull: 0 })
+      }
+      flying.set(key, a.k === 2 ? { x: a.tx, z: a.tz } : null)
+      if (a.k === 2) {
+        if (n < 8) {
+          o3.position.set(x, y, z)
+          o3.rotation.set(clock * 9, i, clock * 7)
+          o3.scale.setScalar(1)
+          o3.updateMatrix()
+          boulders.setMatrixAt(n++, o3.matrix)
+        }
+        return
+      }
+      m.position.set(x, y, z)
+      m.scale.setScalar(a.k === 3 ? 0.3 : 0.55)
+      fx.sparks.add(x, y, z, 0, 0.4, 0, 0.3, a.k === 3 ? 0.06 : 0.11, a.k === 3 ? 0xf0e2c0 : 0xffa040, { pull: 0 })
+    })
+    for (const [key, at] of flying)
+      if (!live.has(key)) {
+        if (at) {
+          fx.dustRing(at.x, at.z, 0.7, 20)
+          fx.burst(at.x, floor(at.x, at.z) + 0.3, at.z, 12)
+          listen?.('boom', at)
+          if (dist(at, g.players[0]) < 40) shake(0.18)
+        }
+        flying.delete(key)
+      }
+    boulders.count = n
+    boulders.visible = n > 0
+    if (n) boulders.instanceMatrix.needsUpdate = true
+  }
 
   /* ---- picture size ---- */
   let scale = 1,
@@ -242,7 +301,8 @@ export async function makeView(canvas, tell = async () => {}) {
     dip = 0,
     hurt = 0,
     reachNow = 5.6,
-    settled = null
+    settled = null,
+    paving = ''
   const eyeAt = vec(0, 0, 0),
     lead = vec(0, 0, 0),
     frustum = new T.Frustum(),
@@ -383,7 +443,7 @@ export async function makeView(canvas, tell = async () => {}) {
     setAir(10, a.ride ? 2.1 : 1, b.ride ? 2.1 : 1, 0, 0)
   }
   function gatherables(g, p) {
-    const n = { humus: 0, wood: 0, fiber: 0, grain: 0 }
+    const n = Object.fromEntries(Object.keys(piles).map((k) => [k, 0]))
     let k = 0
     for (const v of forage.near(p.x, p.z, low ? 26 : 34, near)) {
       if (!available(g, v)) continue
@@ -467,6 +527,10 @@ export async function makeView(canvas, tell = async () => {}) {
       reachNow = 5.6
     }
     settled = { x: player.x, z: player.z }
+    if (yard.key !== paving) {
+      paving = yard.key
+      field.forget(-3, 0, 36)
+    }
     if (!first) {
       ground.update(player.x, player.z, quality ? 3 : 2)
       field.update(player.x, player.z, 2)
@@ -484,16 +548,8 @@ export async function makeView(canvas, tell = async () => {}) {
     gatherables(g, player)
     innerGarden(g, player, night, dt)
     updateQuest(g, player, clock, house.visible)
-    missiles.forEach((m, i) => {
-      const a = g.arrows[i]
-      m.visible = !!a
-      if (!a) return
-      const w = a.t / 0.24,
-        x = a.x * w + a.tx * (1 - w),
-        z = a.z * w + a.tz * (1 - w)
-      m.position.set(x, floor(x, z) + 0.7 + w * (a.high ? 1.1 : 0.26) + 0.56 * sin(w * PI), z)
-      fx.sparks.add(m.position.x, m.position.y, m.position.z, 0, 0.4, 0, 0.35, 0.12, 0xffa040, { pull: 0 })
-    })
+    shots(g)
+    fort.update(g, player, clock, dt, night, first ? null : frustum, [64, 90, 120][quality])
     const place = saga.update(g, player, clock, dt)
     fx.update(dt, hour.rain)
     lamp.position.set(player.x + 0.5, level + player.y + 1.9, player.z + 0.9)
@@ -695,6 +751,7 @@ export async function makeView(canvas, tell = async () => {}) {
     },
     veil: (r, g, b, a) => post.look.veil.value.set(r, g, b, a),
     avatars,
+    fort,
     get quality() {
       return quality
     },

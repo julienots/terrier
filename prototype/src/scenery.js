@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { height, floor, rocks, blossoms, dew, obstacles, clamp, rng } from './world.js'
+import { height, floor, rocks, blossoms, dew, obstacles, clamp, rng, yard, paved, home } from './world.js'
 import { props, bridges, lands, landWeights, hash, trail, waterLevel, landAt } from './lands.js'
 import { camps } from './saga.js'
 import { scan, scans, texture } from './assets.js'
@@ -562,7 +562,8 @@ export function makeScenery(scene, glow, low) {
         d = hypot(x, z)
       if (d > 548) continue
       const inner = d < 96
-      if (inner && (d < 18 || hash(u, v, 250 + i) > 0.45)) continue
+      const yardward = hypot(x - home.x, z - home.z)
+      if (inner && (yardward < 5.5 || hash(u, v, 250 + i) > (yardward < 32 ? 0.24 : 0.45))) continue
       const y = height(x, z)
       if (y < waterLevel + 0.35 || (inner && hypot((x - 26) * 0.85, z - 17) < 9.4)) continue
       let land = 8
@@ -580,6 +581,8 @@ export function makeScenery(scene, glow, low) {
       }
       const row = flora[land]
       let kind = row[whole(hash(u, v, 270 + i) * row.length)]
+      // Only small things grow where the camp will spread.
+      if (yardward < 32 && !['bloom', 'shroom', 'pebble'].includes(kind)) kind = i % 2 ? 'bloom' : 'shroom'
       if (trail(x, z) < (kind === 'pebble' ? 1.5 : 2.6) || (inner && (Math.abs(x) < 2.6 || Math.abs(z) < 2.6 || Math.abs(d - 76) < 2.6))) continue
       if (obstacles.near(x, z, kind === 'pebble' ? 0.3 : 1.2, around).length) continue
       if (lands.some((l) => hypot(l.heart.x - x, l.heart.z - z) < 16 || hypot(l.camp.x - x, l.camp.z - z) < 4 || l.roots.some((r) => hypot(r.x - x, r.z - z) < 5)) || hypot(x - 120, z + 462) < 24) continue
@@ -601,7 +604,7 @@ export function makeScenery(scene, glow, low) {
           tint.offsetHSL((q - 0.5) * 0.03, 0, (t - 0.5) * 0.08)
           colour = [tint.r, tint.g, tint.b]
         }
-        out.push({ kind, x: X, y: height(X, Z), z: Z, s, colour, m: matrixOf(X, height(X, Z) - 0.05, Z, q * 6.28, s, (q - 0.5) * 0.3, (t - 0.5) * 0.3) })
+        out.push({ kind, camp: yardward < 36, x: X, y: height(X, Z), z: Z, s, colour, m: matrixOf(X, height(X, Z) - 0.05, Z, q * 6.28, s, (q - 0.5) * 0.3, (t - 0.5) * 0.3) })
       }
     }
     return out
@@ -715,6 +718,11 @@ export function makeScenery(scene, glow, low) {
           }
           if (!c.length || !seen(cx, c[0].y + 2, cz, 12)) continue
           for (const o of c) {
+            if (o.camp && o.key !== yard.key) {
+              o.key = yard.key
+              o.hid = paved(o.x, o.z, 0.5)
+            }
+            if (o.hid) continue
             const D = hypot(o.x - p.x, o.z - p.z),
               lim = min(range, (far[o.kind] || 38) * (0.7 + o.s * 0.3) * low2)
             if (D < lim) (D > 10 + o.s * 7 ? herds[o.kind + '~'] || herds[o.kind] : herds[o.kind]).put(o.m, o.colour, clamp((lim - D) / 7, 0, 1))

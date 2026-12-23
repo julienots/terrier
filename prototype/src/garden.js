@@ -1,5 +1,4 @@
 import { pond } from './pond.js'
-import { daisy, mushroom } from './botany.js'
 import { path } from './cover.js'
 import { outdoors } from './surfaces.js'
 import * as T from 'three'
@@ -9,7 +8,6 @@ import {
   height,
   sites,
   rng,
-  nearest,
 } from './world.js'
 const random = rng(731)
 const wood = 0x8e4822,
@@ -49,17 +47,10 @@ function stump(root) {
       i % 2 ? 0x659637 : 0x809939,
     )
   }
-  m.post(0, 6.09, 0, 1.96, 2.1, 1.33, 0xbc6c31, 18)
-  m.post(0, 7.36, 0, 2.73, 0.5, 1.51, 0x39684a, 16)
-  m.ring(0, 7.39, 0, 2.69, 0.105, 0x9ca640, 'y', 16)
-  m.ball(0, 8.85, 0, 0.58, 0.36, 0.57, 0xbe7934)
-  m.post(0.95, 7.56, 0.5, 0.32, 0.3, 1.64, wood)
-  m.post(0.95, 9.12, 0.5, 0.42, 0.45, 0.18, honey)
   for (const [x, y, z, r] of [
     [1.95, 2.17, 2.64, 0.52],
     [-1.85, 2.6, 2.66, 0.56],
     [0, 4.71, 2.87, 0.76],
-    [0, 6.79, 2.08, 0.42],
   ]) {
     m.ball(x, y, z, r, r, 0.16, 0xffcf70, 0, 14)
     m.ring(x, y, z + 0.09, r, 0.11, dark)
@@ -124,16 +115,7 @@ function stump(root) {
   }
   wheel.ball(0, 0, 0, 0.16, 0.16, 0.12, honey)
   const mill = attach(root, wheel.mesh(), -4.9, 6.88, 2.67)
-  const bench = new Model(),
-    lift = new Model(),
-    wall = new Model(),
-    turret = new Model()
-  for (const x of [-0.8, 0.8])
-    for (const z of [-0.32, 0.32]) bench.post(x, 0, z, 0.095, 0.095, 0.75, dark)
-  bench.box(0, 0.8, 0, 2.06, 0.144, 0.99, honey)
-  bench.box(0.5, 0.925, 0, 0.56, 0.1, 0.76, 0xffdd8d)
-  bench.post(-0.49, 0.84, 0, 0.199, 0.18, 0.5, 0xa0b2aa)
-  attach(root, bench.mesh(), -5.67, 0, 3.56).name = 'bench'
+  const lift = new Model()
   for (const x of [-0.86, 0.86]) lift.post(x, 0, 0, 0.092, 0.084, 4.51, wood)
   lift.box(0, 4.4, 0, 2, 0.22, 0.33, honey)
   for (const x of [-0.5, 0.5]) lift.post(x, 0, 0.14, 0.029, 0.029, 4.26, gold)
@@ -141,34 +123,15 @@ function stump(root) {
   tower.name = 'lift'
   const spool = attach(tower, button(), 0, 3.87, 0.14)
   spool.rotation.x = Math.PI / 2
-  for (let i = -6; i <= 6; i++) {
-    wall.post(i * 0.367, 0, 0, 0.183, 0.16, 1.22, i % 2 ? wood : honey)
-    wall.post(i * 0.367, 1.22, 0, 0.166, 0, 0.367, 0xeeb26e)
-  }
-  wall.box(0, 0.634, 0, 4.86, 0.16, 0.44, dark)
-  attach(root, wall.mesh(), -3, 0, 5.56).name = 'wall'
-  turret.post(0, 0, 0, 0.68, 0.47, 1.49, wood)
-  turret.ball(0, 1.65, 0, 0.62, 0.52, 0.62, 0xbb6a29)
-  turret.rod([0, 1.67, 0], [0, 1.98, 0.93], 0.145, 0.193, 0x39464d)
-  turret.post(0, 2, 0, 0.767, 0.094, 0.395, 0x688933)
-  attach(root, turret.mesh(), 0.84, 0, 3.75).name = 'turret'
   const crate = new Model()
   crate.box(0, 0, 0, 1.17, 0.54, 0.67, honey)
   for (const x of [-0.41, 0.41]) crate.box(x, 0, 0, 0.063, 0.583, 0.709, dark)
   const basket = attach(tower, crate.mesh(), 0, 1, 0.27)
   return (g, t) => {
-    const sentry = root.getObjectByName('turret')
-    if (g.built.turret) {
-      const enemy = nearest({ x: -0.55, z: 2.8 }, g.enemies)
-      const yaw = enemy ? Math.atan2(enemy.x + 0.55, enemy.z - 2.8) : sin(t * 0.7) * 0.41
-      sentry.rotation.y = yaw
-      sentry.rotation.x = -Math.max(0, g.shot - 1.79) * 0.68
-    }
     mill.rotation.z = t * 0.49 + 0.15 * sin(t * 0.52)
     spool.rotation.y = t * 1.75
     basket.position.y = 1.69 + sin(t * 1.95) * 1.23
-    for (const id of ['bench', 'wall', 'lift', 'turret'])
-      root.getObjectByName(id).visible = id === 'wall' ? g.wall > 0 : !!g.built[id]
+    tower.visible = !!g.built.lift
   }
 }
 function landmark(m, id) {
@@ -273,26 +236,6 @@ function landmark(m, id) {
 
 function decor(scene) {
   const m = new Model()
-  for (const [x, z, h] of [
-    [-8, 3, 2.25],
-    [-7.3, 4, 1.06],
-    [4, 6, 1.89],
-    [5.3, 5, 1.13],
-    [7, -3, 3.8],
-    [-1, -8, 2.5],
-  ])
-    mushroom(m, x, height(x, z), z, h, true)
-  for (const [x, z, h] of [
-    [-7, 1, 6],
-    [-6, 4.4, 4],
-    [5, 1, 4],
-    [7, 2, 6],
-    [9, -4, 7],
-    [-14, 8, 6],
-    [5, 12, 4],
-    [-5, 14, 4],
-  ])
-    daisy(m, x, height(x, z), z, h, true)
   for (let i = 0; i < 80; i++) {
     const a = (i * TAU) / 80,
       r = 7.8 + random() * 1.25,

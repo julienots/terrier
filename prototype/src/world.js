@@ -69,8 +69,13 @@ export const clip = { x: 29.8, z: -10.2, name: 'Pince de zinc' }
 export const nest = { x: 34, z: -6.6 }
 export const spools = [-1, 1].map((side, id) => ({ id, x: nest.x + side * 3.6, z: nest.z + 0.6 }))
 export const isSpring = (p) => (Math.hypot(p.x, p.z) < 94 ? springs : blossoms).some((o) => isNear(p, o, 1.66))
-export const maxHealth = (g) => (g.built.heart ? 400 : 300)
-export const totalWaves = (g) => (g.built.heart ? 3 : 2)
+// Bodies added by the foxes: refreshed by the camp whenever a piece changes.
+export const yard = { key: '', list: [], floor: [], covered: new Set(), bump: null }
+// Is this point under a piece of the camp?
+export const paved = (x, z, r = 0) => {
+  for (const o of yard.floor) if ((o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) return true
+  return false
+}
 export const fullyOpen = (g) => g.valves.every(Boolean)
 export function rng(seed) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -357,10 +362,28 @@ bloom(cisternCamp.x - 7, cisternCamp.z + 5)
       loot.push({ x, z, type })
     }
 }
+// Each land hides a good of its own, in small veins of three or four.
+export const treasures = ['petal', 'pit', 'reed', 'metal', 'stone', 'glow', 'glass', 'sugar']
+for (const l of lands)
+  for (let i = 0; i < 13; i++) {
+    let x,
+      z,
+      n = 0
+    do {
+      const a = hash(l.id, i, 131 + n) * Math.PI * 2,
+        d = 14 + 84 * hash(i, l.id, 171 + n)
+      x = l.x + Math.sin(a) * d
+      z = l.z + Math.cos(a) * d
+    } while (++n < 40 && (!free(x, z, 2.6) || height(x, z) < waterLevel + 0.5 || dist({ x, z }, l.camp) < 9))
+    for (let k = 0; k < 4; k++) {
+      const a = k * 2.2 + i,
+        u = { x: x + (k ? 1.9 * Math.sin(a) : 0), z: z + (k ? 1.9 * Math.cos(a) : 0), type: treasures[l.id] }
+      if (free(u.x, u.z, 0.8) && height(u.x, u.z) > waterLevel + 0.35) loot.push(u)
+    }
+  }
 loot.forEach((v, id) => (v.id = id))
 export const forage = new Grid(loot, 12)
-export const available = (g, item) =>
-  !g.taken[item.id] && (item.type !== 'humus' || g.plot.cleared || item.id >= innerLoot)
+export const available = (g, item) => !g.taken[item.id] && !yard.covered.has(item.id)
 const nearby = []
 export function move(p, dx, dz) {
   const x = p.x,
@@ -374,6 +397,19 @@ export function move(p, dx, dz) {
       p.z = o.z + ((p.z - o.z) / (l || 1)) * (o.r + 0.36)
     }
   }
+  if (yard.list.length && !(p.y > 0.55) && p.x * p.x + p.z * p.z < 1700)
+    for (const o of yard.list) {
+      const u = p.x - o.x,
+        v = p.z - o.z,
+        r = o.r + 0.36
+      if (u > r || u < -r || v > r || v < -r) continue
+      const l = Math.hypot(u, v)
+      if (l < r) {
+        p.x = o.x + (u / (l || 1)) * r
+        p.z = o.z + (v / (l || 1)) * r
+        yard.bump = o
+      }
+    }
   // A swimmer cannot step up onto the side of a ruler.
   const plank = deck(p.x, p.z)
   if (plank > 0 && plank - floor(x, z) > 0.8 + (p.y || 0) && deck(x, z) < 0) {
@@ -390,67 +426,18 @@ export const stock = {
   wood: ['Bois', 4],
   fiber: ['Fibres', 3],
   grain: ['Graines', 6],
-  humus: ['Humus', 2],
+  humus: ['Humus', 3],
+  petal: ['Pétales', 3],
+  pit: ['Noyaux', 3],
+  reed: ['Roseaux', 4],
+  metal: ['Métal', 3],
+  stone: ['Pierre', 4],
+  glow: ['Lueur', 3],
+  glass: ['Verre', 3],
+  sugar: ['Sucre', 3],
 }
-export const plans = [
-  { id: 'bench', name: 'Établi', info: 'Ouvre les plans de la souche.', price: { wood: 4, fiber: 2 } },
-  {
-    id: 'lift',
-    name: 'Monte-charge',
-    info: 'Le bouton entraîne la poulie. Active la collecte automatique.',
-    price: { wood: 2, fiber: 2 },
-  },
-  {
-    id: 'wall',
-    name: 'Palissade',
-    info: 'Encaisse 120 dégâts devant la porte.',
-    price: { wood: 2, fiber: 1 },
-  },
-  {
-    id: 'turret',
-    name: 'Tourelle',
-    info: 'Tire automatiquement une graine toutes les 2 s.',
-    price: { wood: 6, fiber: 4 },
-  },
-  {
-    id: 'heart',
-    name: 'Cœur II',
-    info: 'Volets en pétales, 400 PV et vol en samare. Le prochain siège aura trois vagues.',
-    price: { wood: 12, fiber: 10 },
-  },
-  {
-    id: 'garden',
-    name: 'Potager',
-    info: 'Transforme 1 humus en 6 graines par minute. Récolte de l’humus au Potager penché ou au Compost chaud.',
-    price: { wood: 4, humus: 2 },
-  },
-  {
-    id: 'repair',
-    name: 'Réparer',
-    info: 'Restaure 50 PV à la souche et à la palissade.',
-    price: { wood: 1 },
-  },
-]
 export const isNight = (g) => g.time >= 720
 export const isNear = (p, target, r = 2.4) => dist(p, target) <= r
-export function canBuild(g, id) {
-  const plan = plans.find((pl) => pl.id === id)
-  if (id === 'heart' && !g.built.heart) {
-    if (!g.purified) return 'Vaincre la Baveuse'
-    if (!g.wins) return 'Gagner un siège'
-  }
-  if (id === 'garden' && !g.plot.cleared) return 'Vaincre la Fileuse'
-  if (!plan) return 'Plan inconnu'
-  if (id !== 'repair') {
-    if (g.built[id]) return 'Construit'
-    if (isNight(g)) return 'À l’aube'
-    if (id !== 'bench' && !g.built.bench) return 'Établi requis'
-    if (id === 'lift' && !g.button.home) return 'Bouton requis'
-    if (id === 'turret' && !g.built.lift) return 'Monte-charge requis'
-  } else if (g.hp >= maxHealth(g) && (!g.built.wall || g.wall >= 120)) return 'Déjà intact'
-  if (Object.entries(plan.price).some(([k, n]) => (g.bag[k] || 0) < n)) return 'Stock insuffisant'
-  return ''
-}
 export function quest(g, p) {
   if (g.boss?.kind === 'hornet')
     return g.boss.state === 'mirror' ? ['Tourne le miroir', sites[2]] : ['Le Bourdon noir', g.boss]
@@ -458,32 +445,10 @@ export function quest(g, p) {
   if (g.boss) return [g.boss.kind === 'weaver' ? 'La Fileuse' : 'La Baveuse', g.boss]
   if (!fullyOpen(g)) return ['Ouvre la vanne', nearest(p, valves, (v) => !g.valves[v.id])]
   if (!g.purified) return ['Sonne le dé', sites[0]]
-  if (!g.wins) return ['Remporte un siège', door]
-  if (!g.built.bench && g.bag.wood >= 4 && g.bag.fiber >= 2) return ['Construis l’établi', door]
-  if (!g.built.heart) {
-    const needed = g.built.bench ? 'heart' : 'bench'
-    for (const [k, n] of Object.entries(plans.find((v) => v.id === needed).price)) {
-      if (g.bag[k] < n)
-        return [
-          stock[k][0] + ' ' + g.bag[k] + '/' + n,
-          nearest(p, loot, (v) => v.type === k && !g.taken[v.id]) || door,
-        ]
-    }
-    return ['Améliore le Cœur', door]
-  }
+  if (!g.built.heart) return ['Améliore le Cœur : II', door]
   if (!g.plot.ribbon) return ['Tire le ruban', packet]
   if (!g.plot.clip) return p.glide ? ['Vise la pince', clip] : ['Décolle sur la fleur', launchFlower]
   if (!g.plot.cleared) return ['Allume le fanal', sites[1]]
-  if (!g.built.garden) {
-    for (const [k, n] of Object.entries(plans.find((v) => v.id === 'garden').price)) {
-      if ((g.bag[k] || 0) < n)
-        return [
-          k === 'wood' ? 'Ramasse du bois' : 'Ramasse de l’humus',
-          nearest(p, loot, (v) => v.type === k && available(g, v)) || door,
-        ]
-    }
-    return ['Crée ton potager', door]
-  }
   if (!g.boat.cleared) return crossing(g, p)
   if (!g.lights.every(Boolean))
     return [
@@ -501,36 +466,6 @@ export function crossing(g, p) {
     return ['Vise le bouchon', cork]
   }
   return ['Rejoins le miroir', sites[2]]
-}
-export function objective(g, p) {
-  if (g.boss) return quest(g, p)
-  if (isNight(g)) return ['Protège la souche', nearest(p, g.enemies) || door]
-  if (g.built.heart) return quest(g, p)
-  if (!g.built.bench || !g.built.lift || !g.built.wall) {
-    for (const [k, n] of [
-      ['wood', 8],
-      ['fiber', 5],
-    ]) {
-      const required =
-        n -
-        (g.built.bench ? (k === 'wood' ? 4 : 2) : 0) -
-        (g.built.lift ? 2 : 0) -
-        (g.built.wall ? (k === 'wood' ? 2 : 1) : 0)
-      if (g.bag[k] < required)
-        return [
-          k === 'wood' ? 'Ramasse du bois' : 'Cueille des fibres',
-          nearest(p, loot, (v) => v.type === k && !g.taken[v.id]) || door,
-        ]
-    }
-    if (!g.built.bench) return ['Construis l’établi', door]
-    if (!g.button.home)
-      return g.button.held.length
-        ? ['Ramène le bouton à la souche', door]
-        : ['Récupère le bouton rouge', g.button]
-    return [g.built.lift ? 'Pose la palissade' : 'Installe le monte-charge', door]
-  }
-  if (!g.wins) return ['Lance le siège à la souche', door]
-  return quest(g, p)
 }
 export function interaction(g, id) {
   const p = g.players[id],

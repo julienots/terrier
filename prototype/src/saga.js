@@ -20,11 +20,13 @@ import {
   floor,
   soak,
   move,
-  objective,
+  quest,
   interaction,
   obstacles,
   waterLevel,
 } from './world.js'
+import { atHome, pieceNear, vigor, blade, gain, nextStep, slain } from './base.js'
+import { rare, goods } from './plans.js'
 const { sin, cos, hypot, PI, max, min, atan2 } = Math
 
 export const camps = [...lands.map((l) => l.camp), { ...cisternCamp, id: 8, name: 'Fanal · Citerne' }]
@@ -56,8 +58,11 @@ export function mergeSaga(old) {
 // Each lost duel softens the next one a little: nobody stays stuck on a heart.
 const mercy = (g, land) => 1 - min(0.5, 0.12 * (g.saga.tries[land] || 0))
 export const liberated = (g) => g.saga.freed.filter(Boolean).length
-export const stamina = (g) => 100 + (g.saga.freed[1] ? 25 : 0) + 5 * Math.floor(g.saga.dew.length / 8)
-export const power = (g) => (g.saga.freed[3] ? 1.5 : 1) * (g.saga.ended ? 1.5 : 1)
+export const stamina = (g) => 100 + (g.saga.freed[1] ? 25 : 0) + 5 * Math.floor(g.saga.dew.length / 8) + vigor(g)
+export const power = (g) => (g.saga.freed[3] ? 1.5 : 1) * (g.saga.ended ? 1.5 : 1) * blade(g)
+// The stump must have grown enough before the next heart accepts the challenge.
+export const callLevel = (g) => 3 + liberated(g)
+export const canCall = (g) => g.base.heart >= callLevel(g)
 export const canRide = (g) => g.saga.freed[0]
 export const rootsLeft = (g, id) => g.saga.roots[id].filter((v) => v > 0).length
 // Out here the old quests are out of sight. The land around the fox takes over.
@@ -89,7 +94,7 @@ function notify(g, msg, tone = 0) {
 }
 export function spawn(g, kind, x, z, more = {}) {
   const f = foes[kind],
-    hp = Math.round(f.hp * (1 + liberated(g) * 0.09))
+    hp = Math.round(f.hp * 1.13 ** liberated(g) * (g.base.heart > 2 ? 1 + 0.05 * (g.base.heart - 2) : 1))
   g.enemies.push({
     id: g.nextEnemy++,
     x,
@@ -151,7 +156,7 @@ export function strike(g, target, v) {
     if (!left) {
       const n = 3 - rootsLeft(g, target.land)
       s.thorn = null
-      g.bag.fiber += 2
+      gain(g, 'fiber', 4)
       notify(g, n === 3 ? 'Trois racines tranchées ! Le Cœur est à nu.' : 'Racine tranchée  ·  ' + n + '/3', n === 3 ? 880 : 659)
     }
     return
@@ -170,7 +175,7 @@ const scores = ['RSRO', 'SSRO', 'RLSO', 'LRLO', 'RLRSO', 'ISLO', 'SLBO', 'SIRBO'
 const speech = ['Saute par-dessus l’onde !', 'Sors des cercles !', 'Décale-toi de la ligne !', 'Des ronceaux !', 'Saute le bras !', 'Le Cœur s’ouvre. Frappe !']
 function awaken(g, l) {
   const n = liberated(g),
-    hp = Math.round((700 + 105 * n) * (g.duo ? 1.5 : 1))
+    hp = Math.round((700 + 105 * n) * 1.13 ** n * (g.duo ? 1.5 : 1))
   g.saga.fight = {
     kind: 'heart',
     land: l.id,
@@ -193,7 +198,7 @@ function awaken(g, l) {
   notify(g, 'Le Cœur s’éveille. ' + speech[0], 196)
 }
 function awakenMother(g) {
-  const hp = Math.round(1700 * (g.duo ? 1.5 : 1))
+  const hp = Math.round(5200 * (g.duo ? 1.5 : 1))
   g.saga.fight = {
     kind: 'mother',
     land: 8,
@@ -333,6 +338,7 @@ function advanceFight(g, players, dt) {
   })
   if (f.kind === 'mother') {
     s.ended = true
+    gain(g, 'shard', 12)
     g.time = 0
     g.day++
     g.enemies = []
@@ -343,9 +349,9 @@ function advanceFight(g, players, dt) {
   s.freed[f.land] = true
   s.camps[f.land] = true
   s.roots[f.land] = [0, 0, 0]
-  g.bag.grain += 12
-  g.bag.wood += 5
-  g.bag.fiber += 5
+  gain(g, 'grain', 30)
+  gain(g, 'shard', 3)
+  gain(g, rare[f.land], 24)
   notify(g, l.gift + '  ·  ' + l.perk, 880)
 }
 
@@ -359,6 +365,7 @@ function advanceWild(g, players, dt) {
   const s = g.saga,
     alive = players.filter((p) => p.hp > 0)
   const slow = s.freed[5] ? 0.72 : 1
+  if (!isNight(g) && g.enemies.some((e) => e.stray)) g.enemies = g.enemies.filter((e) => !e.stray)
   for (const e of g.enemies) {
     if (!e.wild) continue
     const f = foes[e.kind],
@@ -440,8 +447,9 @@ function advanceWild(g, players, dt) {
 }
 export function fell(g, e) {
   // Called when an enemy falls. An empty den stays quiet until the next day.
+  slain(g, e)
   if (!e.wild) return
-  g.bag[['wood', 'fiber', 'grain'][e.id % 3]] += 1
+  gain(g, ['wood', 'fiber', 'grain'][e.id % 3], 2)
   if (e.den !== undefined && !g.enemies.some((o) => o.den === e.den)) g.saga.dens[e.den] = g.day
 }
 function advanceRoots(g, players, dt) {
@@ -478,6 +486,23 @@ function advanceRoots(g, players, dt) {
     s.thorn.t = -3.3
   }
 }
+// Far from the stump, the dark sends small packs after the travellers.
+function roam(g, players, dt) {
+  if (!isNight(g) || g.saga.fight || g.boss) return
+  const s = g.saga
+  s.roam = (s.roam ?? 9) - dt
+  if (s.roam > 0) return
+  s.roam = 21
+  for (const p of players) {
+    if (!outside(p) || p.hp <= 0 || g.enemies.length > 9 || camps.some((c) => s.camps[c.id] && dist(c, p) < 18)) continue
+    const a = hash(g.nextEnemy, g.day, 41) * PI * 2
+    ;[['imp', 'imp'], ['spider'], ['imp', 'slug'], ['spider', 'imp']][g.nextEnemy % 4].forEach((kind, i) => {
+      const x = p.x + 17 * sin(a + i * 0.2),
+        z = p.z + 17 * cos(a + i * 0.2)
+      if (soak(x, z) < 0.4) spawn(g, kind, x, z, { s: 'rise', t: 0.7, stray: true })
+    })
+  }
+}
 export function advanceSaga(g, players, dt) {
   const s = g.saga
   for (const p of players) {
@@ -494,6 +519,7 @@ export function advanceSaga(g, players, dt) {
         notify(g, n % 8 ? 'Rosée  ·  ' + n + '/64' : 'Rosée  ·  ' + n + '/64  ·  +5 points de vie', 1047)
       }
   }
+  roam(g, players, dt)
   if (s.fight) advanceFight(g, players, dt)
   else advanceRoots(g, players, dt)
   advanceWild(g, players, dt)
@@ -503,7 +529,15 @@ export function advanceSaga(g, players, dt) {
 export function invite(g, id) {
   const p = g.players[id],
     s = g.saga
-  if (!outside(p)) return interaction(g, id)
+  if (!outside(p)) {
+    const first = interaction(g, id)
+    // Close to a piece of the camp, its sheet comes before a plain jump.
+    if (!p.y && !g.boss && first[0] === 'jump' && first[1] === 'Sauter' && atHome(g, p, 2)) {
+      const v = pieceNear(g, p)
+      if (v) return ['piece', 'Ouvrir', v.i]
+    }
+    return first
+  }
   if (p.y > 0) return ['jump', g.built.heart ? (p.glide ? 'Replier' : 'Planer') : 'Sauter']
   if (g.button.held.includes(id)) return ['drop', 'Poser']
   const f = s.fight
@@ -518,8 +552,8 @@ export function invite(g, id) {
       p,
       lands.map((o) => o.heart),
     )
-    if (isNear(p, l, 6.5) && !s.freed[l.id]) return rootsLeft(g, l.id) ? ['bound', 'Racines ' + (3 - rootsLeft(g, l.id)) + '/3', l.id] : ['awaken', 'Défier', l.id]
-    if (isNear(p, cistern, 7.5) && !s.ended) return liberated(g) < 8 ? ['bound', 'Terres ' + liberated(g) + '/8', 8] : ['descend', 'Défier']
+    if (isNear(p, l, 6.5) && !s.freed[l.id]) return rootsLeft(g, l.id) ? ['bound', 'Racines ' + (3 - rootsLeft(g, l.id)) + '/3', l.id] : canCall(g) ? ['awaken', 'Défier', l.id] : ['bound', 'Souche ' + callLevel(g), 9]
+    if (isNear(p, cistern, 7.5) && !s.ended) return liberated(g) < 8 ? ['bound', 'Terres ' + liberated(g) + '/8', 8] : g.base.heart >= 12 ? ['descend', 'Défier'] : ['bound', 'Souche 12', 9]
   }
   return interaction(g, id)
 }
@@ -529,12 +563,12 @@ export function useSaga(g, id, key, k) {
   if (key === 'kindle') {
     s.camps[k] = true
     p.hp = max(p.hp, stamina(g))
-    g.bag.grain += 6
-    notify(g, camps[k].name + ' allumé  ·  voyage ouvert', 784)
+    if (rare[k]) gain(g, rare[k], 10)
+    notify(g, camps[k].name + ' allumé  ·  voyage ouvert' + (rare[k] ? '  ·  +10 ' + goods[rare[k]].toLowerCase() : ''), 784)
   }
   if (key === 'camp') p.hp = max(p.hp, stamina(g))
   if (key === 'bound')
-    notify(g, k === 8 ? 'Libère les huit terres pour percer le sceau.' : 'Tranche les trois racines qui nourrissent le Cœur.', 196)
+    notify(g, k === 9 ? 'Le Cœur de ta souche doit atteindre le palier ' + (liberated(g) < 8 ? callLevel(g) : 12) + '.' : k === 8 ? 'Libère les huit terres pour percer le sceau.' : 'Tranche les trois racines qui nourrissent le Cœur.', 196)
   if (key === 'awaken') awaken(g, lands[k])
   if (key === 'descend') awakenMother(g)
   if (key === 'sluice') {
@@ -568,24 +602,17 @@ export function refuge(g, p) {
 }
 export function goal(g, p) {
   const s = g.saga
-  if (g.boss) return objective(g, p)
+  if (g.boss) return quest(g, p)
   if (s.fight) {
     if (s.fight.sealed) return ['Ouvre les vannes · ' + s.fight.sluice.filter(Boolean).length + '/3', nearest(p, sluices, (v) => !s.fight.sluice[v.id])]
     return [s.fight.open > 0 ? 'Frappe le Cœur !' : s.fight.name, s.fight]
   }
   const here = outside(p) && landAt(p.x, p.z)
-  if (here && !s.freed[here.id]) return chapter(g, p, here)
-  if (!outside(p)) {
-    const old = objective(g, p)
-    if (old[1] !== door || !/chante/.test(old[0])) return old
-  }
-  if (s.ended) {
-    const drop = nearest(p, dew, (d) => !s.dew.includes(d.id))
-    return drop ? ['Rosée · ' + s.dew.length + '/64', drop] : ['Le jardin respire', door]
-  }
-  if (liberated(g) === 8) return s.camps[8] ? ['Descends à la Citerne', cistern] : ['Allume le dernier fanal', camps[8]]
-  const l = nearest(p, lands, (v) => !s.freed[v.id])
-  return s.camps[l.id] ? chapter(g, p, l) : ['Terre · ' + l.label, l.camp]
+  // A dark lantern close by comes first: it opens the road back.
+  if (here && !s.camps[here.id]) return chapter(g, p, here)
+  if (here && !s.freed[here.id] && canCall(g)) return chapter(g, p, here)
+  if (liberated(g) === 8 && !s.ended && g.base.heart >= 12) return s.camps[8] ? ['Descends à la Citerne', cistern] : ['Allume le dernier fanal', camps[8]]
+  return nextStep(g, p)
 }
 function chapter(g, p, l) {
   const s = g.saga

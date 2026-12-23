@@ -13,8 +13,6 @@ import {
   door,
   outposts,
   mooring,
-  maxHealth,
-  totalWaves,
   isSpring,
   launchFlower,
   clip,
@@ -28,8 +26,8 @@ import {
   isNear,
   isNight,
   nearest,
-  canBuild,
-  plans,
+  yard,
+  treasures,
   move,
   lake,
   soak,
@@ -50,6 +48,8 @@ import {
   refuge,
   fell,
 } from './saga.js'
+import { newBase, mergeBase, advanceBase, advanceSiege, nightfall, daybreak, order, pick, blade, gain, spill, shot, swift, syncYard, heartMax, packRoom, load, atHome } from './base.js'
+import { heartHealth } from './plans.js'
 function player(x) {
   return {
     x,
@@ -74,12 +74,15 @@ function player(x) {
     combo: 0,
     ride: false,
     calm: 0,
+    pack: {},
+    stow: 0,
   }
 }
 export function createGame() {
   return {
-    version: 6,
+    version: 7,
     saga: newSaga(),
+    base: newBase(),
     lights: [false, false, false, false],
     boat: {
       ...mooring,
@@ -99,9 +102,8 @@ export function createGame() {
     duo: false,
     day: 1,
     time: 0,
-    hp: 300,
-    wall: 0,
-    bag: { wood: 0, fiber: 0, grain: 0 },
+    hp: heartHealth(1),
+    bag: { wood: 0, fiber: 0, grain: 12 },
     built: {},
     button: { x: 11, z: 5, home: false, held: [] },
     taken: {},
@@ -109,8 +111,6 @@ export function createGame() {
     enemies: [],
     nextEnemy: 1,
     wave: 0,
-    shot: 0,
-    worker: 0,
     wins: 0,
     ping: null,
     arrows: [],
@@ -119,10 +119,16 @@ export function createGame() {
   }
 }
 export function restoreGame(data) {
-  if (![1, 2, 3, 4, 5, 6].includes(data?.version) || data.players?.length !== 2) return
-  const g = { ...createGame(), ...data, version: 6, saga: mergeSaga(data.saga) }
+  if (![1, 2, 3, 4, 5, 6, 7].includes(data?.version) || data.players?.length !== 2) return
+  const g = { ...createGame(), ...data, version: 7, saga: mergeSaga(data.saga) }
+  g.base = mergeBase(data.base, g)
+  if (!data.base) g.hp = heartMax(g)
+  g.hp = clamp(g.hp, 1, heartMax(g))
+  if (!data.base) g.enemies = []
+  for (const k of ['wall', 'shot', 'worker', 'quiet']) delete g[k]
+  g.built = { heart: g.base.heart > 1, lift: !!g.built?.lift }
   // Keep the old note and home, even when upgrading an existing garden.
-  g.players = g.players.map((p) => ({ ...player(p.x), ...p }))
+  g.players = g.players.map((p) => ({ ...player(p.x), ...p, pack: { ...p.pack } }))
   unplug(g)
   return g
 }
@@ -191,6 +197,8 @@ function navigate(g, inputs, dt) {
     })
   })
 }
+// The sling has its own upgrades: only the gifts of the lands are shared with the needle.
+const power1 = (g) => blade(g)
 function aim(p, target) {
   p.angle = Math.atan2(target.x - p.x, target.z - p.z)
 }
@@ -204,7 +212,6 @@ function damage(g, e, v) {
   e.flash = 0.2
   if (e.hp <= 0) {
     g.enemies.splice(g.enemies.indexOf(e), 1)
-    g.bag.grain++
     fell(g, e)
   }
 }
@@ -213,7 +220,9 @@ function land(g, target, v) {
   else damage(g, target, v)
 }
 function shoot(g, p, target, v) {
-  g.bag.grain--
+  // Two shots for one seed.
+  p.half = !p.half
+  if (p.half) p.pack?.grain > 0 ? p.pack.grain-- : g.bag.grain--
   g.arrows.push({ x: p.x, z: p.z, tx: target.x, tz: target.z, t: 0.24, high: p.high })
   land(g, target, v)
 }
@@ -229,24 +238,26 @@ export function act(g, id, what) {
     p.cool = 0.45
     p.hit = 0.32
     const far = outside(p)
-    const gap = (o) => dist(p, o) - (o.girth || 0)
+    const gap = (o) => dist(p, o) - (o.girth || 0) - (o.wide || 0)
     let e = g.boss || nearest(p, g.enemies)
     if (far) for (const o of targets(g)) if (!e || gap(o) < gap(e)) e = o
     if (g.boss && protectedByShell(g.boss)) return
     const might = power(g),
-      finish = far && p.combo === 2 ? 1.7 : 1
+      finish = p.combo === 2 && !g.boss ? 1.7 : 1,
+      ammo = g.bag.grain > 0 || p.pack?.grain > 0
     if (e && gap(e) <= 2.85 && !(e.kind === 'hornet' && e.y > 1.4)) {
       aim(p, e)
       land(g, e, (g.notes.length === 7 ? 24 : 12) * might * finish)
-      if (e.wild && e.hp > 0) {
+      if (!e.girth && e.s && e.hp > 0) e.grudge = 3
+      if (!e.girth && e.s && !e.big && e.kind !== 'brute' && e.kind !== 'pede' && e.hp > 0) {
         const a = p.angle,
           k = finish > 1 ? 1.7 : 0.45
         move(e, Math.sin(a) * k, Math.cos(a) * k)
         if (finish > 1 || e.kind === 'imp') Object.assign(e, { s: 'stun', t: finish > 1 ? 0.75 : 0.3 })
       }
-    } else if (e && gap(e) <= 16 && g.bag.grain && !(e.girth && e.root === undefined && !e.open && e.sealed)) {
+    } else if (e && gap(e) <= 16 && ammo && !(e.girth && e.root === undefined && !e.open && e.sealed)) {
       aim(p, e)
-      shoot(g, p, e, 16 * might)
+      shoot(g, p, e, (15 * shot(g) * might) / power1(g))
     }
   } else if (what === 'dodge' && p.dash === 0 && !g.button.held.includes(id)) {
     if (
@@ -307,7 +318,7 @@ export function act(g, id, what) {
     what === 'buzz' &&
     !id &&
     !isNight(g) &&
-    g.built.garden &&
+    g.plot.cleared &&
     g.boat.mirror &&
     !g.boat.cleared &&
     !g.button.held.length &&
@@ -352,13 +363,13 @@ export function act(g, id, what) {
     useSaga(g, id, key, k)
     if (key === 'light') {
       g.lights[k] = true
-      g.bag.grain += 6
-      g.bag.wood += 3
+      gain(g, 'grain', 12)
+      gain(g, 'wood', 12)
       notify(
         g,
         g.lights.every(Boolean)
           ? 'Quatre feux ! Vol en samare accéléré'
-          : outposts[k].label + ' · +3 bois · +6 graines · ' + g.lights.filter(Boolean).length + '/4',
+          : outposts[k].label + ' · +12 bois · +12 graines · ' + g.lights.filter(Boolean).length + '/4',
         784,
       )
     }
@@ -445,58 +456,23 @@ export function act(g, id, what) {
       )
     }
     if (key === 'gather') {
-      const type = loot[k].type,
-        [label, amount] = stock[type]
-      g.taken[k] = 90
-      g.bag[type] = (g.bag[type] || 0) + amount
-      notify(g, '+ ' + amount + '  ' + label, 550)
+      const type = loot[k].type
+      if (!atHome(g, p) && load(p) >= packRoom(g)) notify(g, 'Sac plein  ·  rentre à la souche', 147)
+      else {
+        g.taken[k] = treasures.includes(type) ? 420 : 100
+        pick(g, id, type, stock[type][1])
+      }
     }
-  } else if (what === 'night' && !id && isNear(p, door, 3) && !isNight(g)) {
-    g.time = 720
-  } else if (what.startsWith('build:') && isNear(p, door, 3)) {
-    const key = what.slice(6)
-    if (canBuild(g, key) || (id && key === 'heart')) return
-    const plan = plans.find((pl) => pl.id === key)
-    for (const [key, n] of Object.entries(plan.price)) g.bag[key] -= n
-    if (key === 'repair') {
-      g.hp = Math.min(maxHealth(g), g.hp + 50)
-      if (g.built.wall) g.wall = Math.min(120, g.wall + 50)
-    } else g.built[key] = true
-    if (key === 'heart') {
-      g.hp = maxHealth(g)
-      notify(g, 'Cœur II  ·  Samare débloquée !', 880)
-      return
-    }
-    if (key === 'wall') g.wall = 120
-    notify(g, key === 'repair' ? 'Réparation terminée' : plan.name + ' en place !', 784)
-  }
+  } else if (what === 'night' && isNear(p, door, 4) && !g.boss) {
+    // After a lost siege the next night is calm: the foxes may sleep through it.
+    if (g.base.rest) g.time = 960
+    else if (!isNight(g)) g.time = 720
+  } else order(g, id, what)
 }
 function deliver(g) {
   g.button = { ...door, held: [], home: true }
-  notify(g, 'Bouton livré à la souche', 659)
-}
-function wave(g) {
-  // L = slug, A = spider. Freeze the composition on spawn.
-  const groups = g.built.heart ? ['LLAA', 'AAAA', 'LLLAA'] : ['LL', 'AAL']
-  const base = groups[g.wave]
-  const wave = base + (g.duo ? 'A'.repeat(Math.ceil(base.length / 3)) : '')
-  for (let i = 0; i < wave.length; i++) {
-    const spider = wave[i] === 'A'
-    const hp = spider ? 36 : 48
-    const x = door.x + Math.sin((i - 1) * 0.92) * 10
-    g.enemies.push({
-      id: g.nextEnemy++,
-      x,
-      z: door.z + 12 + i,
-      angle: Math.PI,
-      spider,
-      hp,
-      max: hp,
-      cool: 0,
-      flash: 0,
-    })
-  }
-  notify(g, 'Siège  ·  Vague ' + ++g.wave + ' sur ' + totalWaves(g), 165)
+  g.built.lift = true
+  notify(g, 'Monte-charge en marche  ·  ateliers et porteurs +25 %', 659)
 }
 function endHunt(g, won) {
   const hornet = g.boss.kind === 'hornet'
@@ -506,14 +482,15 @@ function endHunt(g, won) {
     if (won) {
       g.boat.cleared = true
       if (!g.notes.includes(2)) g.notes.push(2)
-      g.bag.grain += 18
-      g.bag.humus = (g.bag.humus || 0) + 6
+      gain(g, 'grain', 30)
+      gain(g, 'humus', 12)
+      gain(g, 'shard', 2)
     }
     resetDay(g)
     notify(
       g,
       won
-        ? 'Mare libérée  ·  +18 graines  ·  +6 humus'
+        ? 'Mare libérée  ·  +30 graines  ·  +2 éclats de lune'
         : 'Le Bourdon s’éloigne. Le miroir reste en place.',
       won ? 880 : 147,
     )
@@ -523,13 +500,14 @@ function endHunt(g, won) {
     if (won) {
       g.plot.cleared = true
       if (!g.notes.includes(1)) g.notes.push(1)
-      g.bag.humus = 5
+      gain(g, 'humus', 14)
+      gain(g, 'shard', 1)
     }
     resetDay(g)
     notify(
       g,
       won
-        ? 'Potager libéré  ·  +5 humus  ·  Nouveau plan !'
+        ? 'Potager libéré  ·  +14 humus  ·  +1 éclat de lune'
         : 'La Fileuse se retire. Rallume le fanal pour réessayer.',
       won ? 880 : 147,
     )
@@ -537,6 +515,7 @@ function endHunt(g, won) {
   }
   if (won) {
     g.purified = true
+    gain(g, 'shard', 1)
     if (!g.notes.includes(0)) g.notes.push(0)
   }
   resetDay(g)
@@ -548,22 +527,17 @@ function endHunt(g, won) {
     won ? 784 : 147,
   )
 }
-function dawn(g) {
-  const won = g.hp > 0
-  if (won) {
-    g.wins++
-    g.bag.wood += 4
-  }
-  g.hp = won ? Math.min(maxHealth(g), g.hp + maxHealth(g) / 4) : maxHealth(g) / 2
+function dawn(g, won) {
+  if (won) g.wins++
+  const text = daybreak(g, won)
   resetDay(g)
-  notify(g, won ? 'Souche sauvée !  +4 bois' : 'La souche repousse à l’aube', won ? 880 : 147)
+  notify(g, text, won ? 880 : 147)
 }
 function resetDay(g) {
   g.players.forEach((p) => {
     p.hp = stamina(g)
     p.down = 0
   })
-  g.quiet = false
   g.enemies = g.enemies.filter((e) => e.wild)
   g.wave = 0
   g.time = 0
@@ -573,16 +547,31 @@ function resetDay(g) {
 }
 export function tick(g, inputs, dt) {
   const players = g.players.slice(0, g.duo ? 2 : 1)
+  syncYard(g)
   g.time += dt
   if (g.ping && (g.ping.t -= dt) <= 0) g.ping = null
   for (const key in g.taken) if ((g.taken[key] -= dt) <= 0) delete g.taken[key]
   navigate(g, inputs, dt)
   for (const [id, p] of players.entries()) {
     for (const k of ['cool', 'dash', 'inv', 'hit', 'down', 'reach', 'calmHit']) p[k] = Math.max(0, (p[k] || 0) - dt)
+    if (p.hp > 0) p.spilt = p.help = 0
     if (!p.hp) {
       p.hustle = 0
       p.speed = 0
-      if (p.down === 0) Object.assign(p, player(door.x + id), { z: door.z + 1, inv: 3 }, refuge(g, p), { hp: stamina(g) })
+      if (!p.spilt) {
+        p.spilt = 1
+        spill(g, p)
+        if (!g.duo) p.down = Math.min(p.down, 3.4)
+      }
+      // The other fox can pull a fallen friend back on its feet.
+      const mate = players[1 - id]
+      p.help = mate && mate.hp > 0 && dist(mate, p) < 2.3 ? (p.help || 0) + dt : 0
+      if (p.help > 1.8) {
+        Object.assign(p, { hp: Math.ceil(stamina(g) / 2), down: 0, inv: 2.5, help: 0 })
+        notify(g, (id ? 'Brume' : 'Sureau') + ' se relève', 784)
+        continue
+      }
+      if (p.down === 0) Object.assign(p, player(door.x + id), { z: door.z + 1, inv: 3, pack: p.pack }, refuge(g, p), { hp: stamina(g) })
       continue
     }
     if (g.boat.crew.includes(id)) continue
@@ -624,7 +613,7 @@ export function tick(g, inputs, dt) {
               ? g.saga.freed[2]
                 ? 4.6
                 : 2.4
-              : 5.7 + p.hustle * (g.saga.freed[6] ? 5.6 : 3.6)
+              : (5.7 + p.hustle * (g.saga.freed[6] ? 5.6 : 3.6)) * swift(g)
     // A little inertia: the fox leans into a start and slides out of a stop.
     const grip = 1 - Math.exp(-dt * (p.ride ? 5 : p.glide ? 7 : p.y ? 7 : swim ? 5 : mag > 0.05 ? 15 : 20))
     p.vx = (p.vx || 0) + ((dx * speed) / Math.max(1, mag) - (p.vx || 0)) * grip
@@ -634,7 +623,13 @@ export function tick(g, inputs, dt) {
       p.vx = Math.sin(p.angle) * 13
       p.vz = Math.cos(p.angle) * 13
     }
+    yard.bump = null
     move(p, p.vx * dt, p.vz * dt)
+    // A palisade is no wall for its builders: one push and the fox hops over.
+    if (yard.bump?.wall && mag > 0.5 && !p.y && !hauling && !p.ride) {
+      p.vy = 7.4
+      p.y = 0.02
+    }
     p.swim = swim
     if (hauling && carriers.length === 2 && dist(p, players[1 - id]) > 2.8) {
       p.x = oldX
@@ -667,21 +662,9 @@ export function tick(g, inputs, dt) {
     b.z = other ? (p.z + other.z) / 2 : p.z + Math.cos(p.angle) * 1.25
     if (isNear(p, door, 2.7)) deliver(g)
   }
-  if (g.built.lift && (g.worker += dt) > 20) {
-    g.bag.grain += 3
-    g.worker = 0
-  }
-  if (g.built.garden && g.bag.humus > 0) {
-    g.plot.growth += dt
-    if (g.plot.growth >= 60 - 1e-8) {
-      g.plot.growth = Math.max(0, g.plot.growth - 60)
-      g.bag.humus--
-      g.bag.grain += 6
-      if (!g.boss) notify(g, 'Récolte  ·  +6 graines', 659)
-    }
-  }
   g.arrows = g.arrows.filter((a) => (a.t -= dt) > 0)
   advanceSaga(g, players, dt)
+  advanceBase(g, players, dt)
   if (!isNight(g)) return
   if (g.boss) {
     const event = advanceGuardian(g, players, dt)
@@ -690,50 +673,18 @@ export function tick(g, inputs, dt) {
     else if (g.time >= 960 || players.every((p) => !p.hp) || g.boss.absent >= 6) endHunt(g, false)
     return
   }
-  // Nobody near the stump at nightfall: the night stays quiet and the siege waits.
-  if (!g.wave && !g.quiet && players.every((p) => Math.hypot(p.x, p.z) > 98)) g.quiet = true
-  if (g.quiet) {
+  if (g.base.rest) {
     if (g.time >= 960) {
+      daybreak(g)
       resetDay(g)
-      notify(g, 'Jour ' + g.day + '  ·  Le jardin s’éveille', 659)
+      notify(g, 'Jour ' + g.day + '  ·  La souche a dormi', 659)
     }
     return
   }
-  if (g.wave < totalWaves(g) && g.time >= 720 + 21 * g.wave) wave(g)
-  g.shot = Math.max(0, g.shot - dt)
-  if (g.built.turret && g.bag.grain && g.shot === 0) {
-    const from = { x: -0.55, z: 2.8, high: true }
-    const e = nearest(from, g.enemies, (v) => !v.wild)
-    if (e && isNear(from, e, 10)) {
-      shoot(g, from, e, 14)
-      g.shot = 2
-    }
+  if (g.night !== g.day) {
+    g.night = g.day
+    nightfall(g)
   }
-  for (const e of g.enemies) {
-    if (e.wild) continue
-    e.cool -= dt
-    e.flash = Math.max(e.flash - dt, 0)
-    const p = nearest(e, players, (v) => v.hp > 0 && !v.inv)
-    const chase = p && isNear(e, p, 4)
-    const target = chase ? p : g.wall ? { x: -3, z: 5.5 } : door
-    aim(e, target)
-    if (!isNear(e, target, 1.35)) {
-      const step = dt * (e.spider ? 2.7 : 1.55)
-      e.x += Math.sin(e.angle) * step
-      e.z += Math.cos(e.angle) * step
-    } else if (e.cool <= 0) {
-      e.cool = e.spider ? 1.5 : 2
-      const val = e.spider ? 12 : 8
-      if (chase) {
-        p.hp = Math.max(0, p.hp - val)
-        p.inv = 0.65
-        if (!p.hp) {
-          p.down = 4
-          b.held = b.held.filter((id) => g.players[id] !== p)
-        }
-      } else if (g.wall) g.wall = Math.max(0, g.wall - val)
-      else g.hp = Math.max(0, g.hp - val)
-    }
-  }
-  if (!g.hp || g.time >= 960 || (g.wave === totalWaves(g) && !g.enemies.some((e) => !e.wild))) dawn(g)
+  const end = advanceSiege(g, players, dt)
+  if (end) dawn(g, end === 'won')
 }

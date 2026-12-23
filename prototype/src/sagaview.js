@@ -141,7 +141,7 @@ class Signs {
     this.g.attributes.position.needsUpdate = this.g.attributes.sign.needsUpdate = this.g.index.needsUpdate = true
   }
 }
-function bars(scene) {
+export function bars(scene) {
   const g = new T.PlaneGeometry(1, 1),
     all = []
   return (x, y, z, w, share, k) => {
@@ -176,7 +176,7 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
   const signs = new Signs(scene),
     bar = bars(scene)
   /* ---- hunters ---- */
-  const pool = { imp: [], spider: [], slug: [] },
+  const pool = { imp: [], spider: [], slug: [], wasp: [], pede: [], brute: [] },
     shown = new Map()
   const lend = (kind) => {
     const c = pool[kind].pop() || creature(kind)
@@ -185,7 +185,7 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
     return c
   }
   // Warm every body up before play, so the first ambush does not stutter.
-  const warm = ['imp', 'imp', 'spider', 'slug'].map(lend)
+  const warm = ['imp', 'imp', 'imp', 'spider', 'spider', 'slug', 'slug', 'wasp', 'pede', 'brute'].map(lend)
   warm.forEach((c) => {
     c.position.set(0, -60, 0)
     pool[c.userData.kind].push(c)
@@ -306,11 +306,20 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
     for (const e of g.enemies) {
       live.add(e.id)
       let v = shown.get(e.id)
+      if (v && v.kind !== (e.kind || (e.spider ? 'spider' : 'imp'))) {
+        // Another game began: the number is the same, the animal is not.
+        scene.remove(v.c)
+        pool[v.kind].push(v.c)
+        shown.delete(e.id)
+        v = null
+      }
       if (!v) {
         const kind = e.kind || (e.spider ? 'spider' : 'imp')
         v = { c: lend(kind), kind, hp: e.hp, y: 0, last: {} }
         shown.set(e.id, v)
         v.c.rotation.y = e.angle
+        v.c.scale.setScalar(v.c.userData.size * (e.big || 1))
+        v.top = ({ wasp: 2.9, pede: 1.5, brute: 3.4, imp: 2.05 }[kind] || 1.95) * (e.big || 1)
       }
       const c = v.c,
         d = dist(e, p)
@@ -323,6 +332,7 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
         v.show = 5
       }
       v.hp = e.hp
+      v.day = g.day
       if (e.s === 'wind' && v.s !== 'wind') sound('wind', { x: e.x, z: e.z, kind: v.kind })
       v.s = e.s
       v.show = max(0, (v.show || 0) - dt)
@@ -333,14 +343,14 @@ export function makeSagaView(scene, fx, shake, sound = () => {}) {
       v.y += (y - v.y) * (v.y ? 1 - exp(-16 * dt) : 1)
       c.position.set(e.x, v.y, e.z)
       c.userData.animate(e, clock, dt)
-      if (v.show > 0 && k < 10) bar(e.x, v.y + (v.kind === 'imp' ? 2.05 : 1.95), e.z, 1.3, max(0, e.hp / e.max), k++)
+      if ((v.show > 0 || e.big) && k < 10) bar(e.x, v.y + v.top, e.z, e.big ? 2.6 : 1.3, max(0, e.hp / e.max), k++)
     }
     for (; k < 10; k++) bar(0, 0, 0, 1, null, k)
     for (const [id, v] of shown) {
       if (live.has(id)) continue
       if (!v.gone) {
         v.gone = 0.001
-        if (dist(v.last, p) < 60 && v.hp < 60) {
+        if (dist(v.last, p) < 70 && v.day === g.day) {
           fx.burst(v.last.x, v.y + 0.5, v.last.z)
           sound('kill', { x: v.last.x, z: v.last.z })
           shake(0.22)

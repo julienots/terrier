@@ -10,7 +10,7 @@ const head = `
 varying vec3 vLocal;varying vec3 vLocalN;
 uniform sampler2D grain,grainN;uniform mat3 normalMatrix;
 `
-const paint = (wood) => `
+const paint = (wood, lit = wood) => `
 vec3 an=pow(abs(normalize(vLocalN)),vec3(4.));an/=an.x+an.y+an.z;
 float ts=${wood ? '.16' : '.42'};
 vec3 board=texture2D(grain,vLocal.zy*ts).rgb*an.x+texture2D(grain,vLocal.xz*ts).rgb*an.y+texture2D(grain,vLocal.xy*ts).rgb*an.z;
@@ -24,7 +24,7 @@ diffuseColor.rgb*=mix(1.,.82+bl*1.5,1.-max(brown,moss));
 float age=textureLod(crown,vGround.xz*.09+vGround.y*.07,2.).r;
 diffuseColor.rgb*=.74+.36*age;
 diffuseColor.rgb*=.7+.3*smoothstep(-.6,.8,vLocalN.y);
-${wood ? 'totalEmissiveRadiance+=gilt*dye*vec3(1.,.74,.4)*(.5+air[1].w*2.6);' : ''}
+${lit ? 'totalEmissiveRadiance+=gilt*dye*vec3(1.,.74,.4)*(.5+air[1].w*2.6);' : ''}
 `
 const relief = (wood) => `
 vec3 rx=texture2D(grainN,vLocal.zy*ts).rgb*2.-1.,rz=texture2D(grainN,vLocal.xy*ts).rgb*2.-1.;
@@ -43,7 +43,7 @@ export function finish(material, kind) {
       vertexHead: 'varying vec3 vLocal;varying vec3 vLocalN;\n',
       vertex: 'vLocal=position;vLocalN=normal;\n',
       head,
-      color: leaf ? '' : paint(wood),
+      color: leaf ? '' : paint(wood, wood || kind === 'camp'),
       normal: leaf ? '' : relief(wood),
     },
   })

@@ -90,49 +90,6 @@ function fanal(scene, glow) {
   }
 }
 
-function raisedBed(scene) {
-  const box = new Model(),
-    plants = new Model()
-  box.box(0, 0.23, 0, 2.54, 0.42, 1.17, 0x502e20)
-  for (const s of [-1, 1]) {
-    for (const h of [0.11, 0.35]) {
-      box.box(0, h, s * 0.594, 2.74, 0.21, 0.086, h < 0.2 ? 0x965025 : 0xc57939)
-      box.box(s * 1.31, h, 0, 0.081, 0.21, 1.17, copper)
-    }
-    for (const x of [-1.15, 0, 1.15]) {
-      box.box(x, 0.28, s * 0.667, 0.128, 0.61, 0.087, 0x743c1c)
-      box.ball(x, 0.37, s * 0.72, 0.043, 0.043, 0.018, steel)
-    }
-    for (const x of [-0.88, 0, 0.88]) {
-      const z = 0.26 * s
-      box.ball(x, 0.42, z, 0.38, 0.092, 0.26, 0x603322)
-      plants.post(x, 0, z, 0.035, 0.025, 0.98, 0x779936)
-      for (let j = 0; j < 5; j++) {
-        const d = j % 2 ? 1 : -1
-        plants.ball(
-          x + d * (0.2 - 0.016 * j),
-          0.17 + 0.14 * j,
-          z,
-          0.269 - 0.018 * j,
-          0.086,
-          0.119,
-          j % 2 ? 0x638d2d : 0x9ab137,
-          d * 0.6,
-        )
-      }
-      plants.ball(x, 1, z, 0.119, 0.22, 0.114, 0xf5ab33)
-    }
-  }
-  const bed = attach(scene, box.mesh(), -6.49, 0, 3.54)
-  bed.rotation.y = -0.38
-  const shoots = attach(bed, plants.mesh(), 0, 0.45)
-  return (g, p, t, visible) => {
-    bed.visible = visible && !!g.built.garden && dist(p, bed.position) < 26
-    shoots.scale.y = 0.16 + g.plot.growth / 70
-    shoots.rotation.z = 0.06 * sin(t * 2.7)
-  }
-}
-
 function spool() {
   const m = new Model()
   m.post(0, -0.15, 0, 0.44, 0.36, 0.39, copper)
@@ -286,8 +243,7 @@ function silk(scene, glow) {
 
 export function potager(scene, glow, shadow) {
   const showPacket = seedPacket(scene, glow),
-    showLantern = fanal(scene, glow),
-    showBed = raisedBed(scene)
+    showLantern = fanal(scene, glow)
   const showWarning = warning(scene),
     showSilk = silk(scene, glow)
   const highlight = attach(scene, new T.PointLight(0xff9f6b, 11, 6))
@@ -296,7 +252,6 @@ export function potager(scene, glow, shadow) {
   return (g, p, t, visible) => {
     showPacket(g, p, t)
     showLantern(g, p, t)
-    showBed(g, p, t, visible)
     const b = g.boss?.kind === 'weaver' ? g.boss : null
     showSilk(b, t)
     showWarning(b, t)

@@ -4,6 +4,7 @@ import { beast, bonesOf } from './assets.js'
 import { skeleton, reach, Chain, ease, mix, sat } from './rig.js'
 import { lambert } from './matter.js'
 import { Spring } from './moves.js'
+import { Model, attach } from './models.js'
 
 const { sin, cos, abs, PI, exp, max, min, hypot } = Math
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -270,11 +271,13 @@ function slug() {
   }
   return c
 }
-function imp() {
-  const c = build('imp', { key: 'imp', gloss: 0.12, sharp: 12 }),
+// The giant shares the bones of the small one, but every gesture weighs more.
+function imp(giant = false) {
+  const c = build(giant ? 'brute' : 'imp', { key: 'imp', gloss: 0.12, sharp: 12 }),
     { B, root, body } = c,
     m = mood()
-  root.scale.setScalar(1.22)
+  root.scale.setScalar(giant ? 2.5 : 1.22)
+  const pace = giant ? 1.15 : 2.35
   root.userData.high = 0
   let phase = 0
   const at = vec(),
@@ -284,7 +287,7 @@ function imp() {
     const t = clock * 1.1 + o.id * 1.9,
       go = sat(m.speed / 3),
       run = sat((m.speed - 2) / 4)
-    phase += dt * (m.speed * 2.35)
+    phase += dt * (m.speed * pace)
     root.rotation.y = o.angle
     const a = act(t, 4, 4.4, 2.4),
       doing = (n) => (a.which === n ? a.w * m.ease : 0),
@@ -322,9 +325,298 @@ function imp() {
   }
   return c
 }
+const filmy = new T.MeshBasicMaterial({ color: 0xcfe0e6, transparent: true, opacity: 0.3, side: T.DoubleSide, depthWrite: false })
+let blade = null
+// One wing: a rounded drop, narrow at the shoulder.
+function wing() {
+  if (!blade) {
+    const s = new T.Shape()
+    s.moveTo(0, 0)
+    s.bezierCurveTo(0.2, 0.2, 0.75, 0.3, 1.05, 0.08)
+    s.bezierCurveTo(1.12, -0.06, 0.8, -0.2, 0.5, -0.17)
+    s.bezierCurveTo(0.25, -0.14, 0.1, -0.06, 0, 0)
+    blade = new T.ShapeGeometry(s, 8).rotateX(-PI / 2)
+  }
+  return new T.Mesh(blade, filmy)
+}
+function wasp() {
+  const c = build('wasp', { key: 'wasp', gloss: 0.9, sharp: 60 }),
+    { B, root, body } = c,
+    m = mood()
+  root.scale.setScalar(1.1)
+  root.userData.high = 0
+  root.userData.air = 1.7
+  const wings = [-1, 1].flatMap((s) =>
+    [0, 1].map((back) => {
+      const g = new T.Group(),
+        w = wing()
+      g.position.set(s * 0.1, 0.2, 0.08 - back * 0.16)
+      w.scale.set(s * (back ? 0.72 : 1), 1, back ? 0.8 : 1)
+      g.add(w)
+      B.body.add(g)
+      return { g, s, back }
+    }),
+  )
+  root.userData.animate = (o, clock, dt) => {
+    feel(m, o, dt)
+    const t = clock + o.id * 1.3,
+      alive = 1 - m.dead
+    root.rotation.y = o.angle
+    // She hangs in the air, climbs back before a dive, then drops with the sting ahead.
+    const high = (1.25 + 0.16 * sin(t * 2.6) + m.wind * 0.55 - m.lunge * 0.95 - m.stun * 0.8 - m.rise * 1.1) * alive - 0.45 * m.dead
+    body.position.set(0.14 * sin(t * 1.7) * alive, high, -m.wind * 0.5 + m.lunge * 0.45)
+    turn(B.body, 0.12 + m.speed * 0.05 - m.wind * 0.55 + m.lunge * 0.3 - m.hit * 0.4 + m.dead * 2.6, 0.06 * sin(t * 31) * m.wind, -m.turn * 0.5 + 0.08 * sin(t * 1.9) + m.tip * 0.8 + m.stun * 0.5 * sin(t * 15))
+    turn(B.head, 0.1 * sin(t * 3.1) + m.wind * 0.4, 0.35 * sin(t * 1.3) * m.ease, 0)
+    turn(B.belly, 0.2 + 0.1 * sin(t * 2.6) - m.wind * 0.7 - m.lunge * 1.15, m.turn * -0.3, 0)
+    B.belly.scale.setScalar(1 + 0.05 * sin(t * 9) * (0.3 + m.wind))
+    turn(B.tail, -m.wind * 0.4 - m.lunge * 0.75 + 0.12 * sin(t * 5), 0, 0)
+    for (const k of ['L', 'R'])
+      for (let i = 0; i < 3; i++) turn(B['leg' + k + i], 0.45 + 0.15 * sin(t * 4 + i) - m.lunge * 0.8, 0, (k === 'L' ? 1 : -1) * (0.2 + m.dead * 0.7))
+    const beat = sin(t * (m.dead ? 0 : 74))
+    for (const w of wings) w.g.rotation.set(0.1, w.s * (w.back ? 0.65 : 0.12), w.s * (0.2 + (0.75 * beat + 0.15) * alive))
+    finish(c, m, o, dt)
+    wings.forEach((w) => (w.g.visible = m.dead < 0.5))
+  }
+  return c
+}
+function pede() {
+  const c = build('pede', { key: 'pede', gloss: 0.95, sharp: 46 }),
+    { B, root, body } = c,
+    m = mood()
+  root.scale.setScalar(1.45)
+  root.userData.high = 0
+  const N = 9,
+    S = Array.from({ length: N }, (_, i) => B['s' + i])
+  // The rings follow the exact road of the head: it is written down as it walks.
+  const road = []
+  let gone = 0,
+    phase = 0,
+    lx = NaN,
+    lz = 0
+  root.userData.animate = (o, clock, dt) => {
+    feel(m, o, dt)
+    const t = clock + o.id * 1.9,
+      gap = 0.38 * root.scale.x
+    const step = Number.isNaN(lx) ? 0 : hypot(o.x - lx, o.z - lz)
+    lx = o.x
+    lz = o.z
+    if (!road.length || step > 4) {
+      road.length = 0
+      for (let i = 0; i < 90; i++) road.push(o.angle)
+      gone = 0
+    }
+    gone += step
+    while (gone > gap / 4) {
+      gone -= gap / 4
+      road.unshift(o.angle)
+      road.length = 90
+    }
+    road[0] = o.angle
+    phase += dt * (1.2 + m.speed * 3.1)
+    root.rotation.y = o.angle
+    let before = o.angle
+    const rear = m.wind * 1.05 - m.lunge * 0.35,
+      curl = m.dead
+    S.forEach((b, i) => {
+      const at = road[min(89, i * 4)] + 0.13 * sin(phase * 0.7 - i * 0.75) * (i ? 1 : 0.3)
+      const yaw = i ? Math.atan2(sin(at - before), cos(at - before)) : 0
+      before = at
+      b.position.copy(b.userData.rest)
+      // The front third stands up before the bite, the rest stays on the ground.
+      const pitch = i === 0 ? -rear : i < 4 ? rear / 3 : 0
+      turn(b, pitch + 0.05 * sin(phase - i * 0.9) + curl * 0.42 * (i ? 1 : 0), clamp(yaw, -0.7, 0.7), 0.06 * sin(phase * 0.8 - i) + m.tip * 0.2 * (i % 2 ? 1 : -1) + m.stun * 0.12 * sin(t * 17 + i))
+      const breath = 1 + 0.03 * sin(t * 2.4 - i * 0.7) + m.hit * 0.08 + m.press * 0.1
+      b.scale.set(breath, breath, 1)
+      for (const [k, s] of [
+        ['L', -1],
+        ['R', 1],
+      ]) {
+        const w = phase * 2.1 - i * 0.95 + (s > 0 ? PI : 0),
+          up = i < 3 ? m.wind * 0.7 : 0
+        turn(B[k + i], 0, s * (0.34 * sin(w) * min(1, 0.15 + m.speed * 0.5)), s * (0.26 * max(0, cos(w)) * min(1, 0.1 + m.speed * 0.5) + up + 0.1 * sin(t * 21 + i) * up + curl * -0.8))
+      }
+    })
+    body.position.set(0, 0.03 + sin(rear) * 0.62 * m.wind - m.rise * 0.7 - m.dead * 0.08, m.lunge * 0.55 - m.wind * 0.25)
+    finish(c, m, o, dt)
+  }
+  return c
+}
 export function creature(kind) {
-  const c = { spider, slug, imp }[kind]()
+  const c = { spider, slug, imp, wasp, pede, brute: () => imp(true) }[kind]()
   c.root.userData.kind = kind
+  c.root.userData.size = c.root.scale.x
+  return c.root
+}
+/* ---------- The mice of the stump ----------
+   Soldiers and porters share one body. Hands always follow the thing they hold. */
+function tool(kind) {
+  const m = new Model(),
+    g = new T.Group()
+  if (kind === 'lancer') {
+    m.rod([0, -0.62, 0], [0, 0.62, 0], 0.022, 0.018, 0x8a5a2e, 6)
+    m.rod([0, 0.6, 0], [0.01, 0.98, 0], 0.045, 0.002, 0x9c3f34, 7)
+    for (const y of [0.56, 0.6]) m.ring(0, y, 0, 0.034, 0.012, 0xe6c27a, 'y', 9)
+    m.tri([0, 0.5, 0], [0, 0.34, 0], [0.24, 0.4, 0.02], 0xc4452a, 0xe8683a)
+  } else if (kind === 'archer') {
+    for (let i = -5; i < 5; i++) {
+      const f = (i) => [0, i * 0.085, 0.12 * (1 - (i / 5) ** 2)]
+      m.rod(f(i), f(i + 1), 0.022 - 0.0018 * abs(i), 0.02 - 0.0018 * abs(i), 0x7a4a24, 6)
+    }
+    m.ring(0, 0, 0.12, 0.028, 0.012, 0xc4452a, 'y', 8)
+  } else if (kind === 'shield') {
+    m.rod([0, 0, 0], [0, 0, 0.05], 0.27, 0.25, 0x3f7f8c, 20)
+    m.ring(0, 0, 0.05, 0.235, 0.028, 0x67aab2, 'z', 22)
+    for (const [x, y] of [[-0.06, -0.06], [0.06, -0.06], [-0.06, 0.06], [0.06, 0.06]]) m.ball(x, y, 0.052, 0.028, 0.028, 0.008, 0x14282e)
+    m.rod([-0.06, -0.06, 0.06], [0.06, 0.06, 0.06], 0.012, 0.012, 0xe6c27a, 5)
+    m.rod([-0.06, 0.06, 0.06], [0.06, -0.06, 0.06], 0.012, 0.012, 0xe6c27a, 5)
+  } else if (kind === 'sword') {
+    m.rod([0, -0.08, 0], [0, 0.06, 0], 0.02, 0.02, 0x7a4a24, 6)
+    m.rod([0, 0.06, 0], [0, 0.42, 0.02], 0.032, 0.002, 0xb9c2c6, 6)
+    m.ball(0, 0.06, 0, 0.06, 0.016, 0.024, 0xd6a64a)
+  }
+  g.add(m.mesh())
+  if (kind === 'archer') {
+    const line = new T.BufferGeometry()
+    line.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3))
+    g.userData.string = new T.Line(line, new T.LineBasicMaterial({ color: 0xf0e2c0 }))
+    g.userData.string.frustumCulled = false
+    g.add(g.userData.string)
+    const dart = new Model()
+    dart.rod([0, 0, -0.02], [0, 0, 0.42], 0.01, 0.01, 0x9a6a3a, 5)
+    dart.rod([0, 0, 0.4], [0, 0, 0.5], 0.024, 0.001, 0x9c3f34, 6)
+    g.userData.dart = attach(g, dart.mesh(false))
+  }
+  return g
+}
+export function mouse(kind) {
+  const c = build('mouse', { key: 'mouse', gloss: 0.14, sharp: 14 }),
+    { B, root, body } = c
+  root.scale.setScalar(1.08)
+  root.userData.kind = kind
+  root.userData.high = 0
+  const main = kind === 'porter' ? new T.Group() : tool(kind),
+    second = kind === 'shield' ? tool('sword') : null
+  body.add(main)
+  if (second) body.add(second)
+  const tail = new Chain([B.t0, B.t1, B.t2, B.t3], vec(-0.03, 0.12, -0.08), { stiff: 90, damp: 9, loose: 0.8 })
+  const spring = new Spring(210, 12),
+    at = vec(),
+    pole = vec(),
+    hands = [vec(), vec()]
+  let phase = 0,
+    speed = 0,
+    x = NaN,
+    z = 0,
+    strike = 0,
+    down = 0,
+    hit = 0,
+    was = '',
+    cool = 0,
+    lean = 0
+  // o: id, x, z, a (heading), s (idle, run, hit, down), c (time before the next blow), f (just hurt), full (porters)
+  root.userData.animate = (o, clock, dt) => {
+    const t = clock + o.i * 1.37,
+      k = (v) => 1 - exp(-v * dt)
+    if (Number.isNaN(x)) ((x = o.x), (z = o.z), (root.rotation.y = o.a))
+    const v = dt > 0 ? min(12, hypot(o.x - x, o.z - z) / dt) : 0
+    speed += (v - speed) * k(10)
+    x = o.x
+    z = o.z
+    const da = Math.atan2(sin(o.a - root.rotation.y), cos(o.a - root.rotation.y))
+    root.rotation.y += da * k(11)
+    lean += (clamp(-da, -0.4, 0.4) - lean) * k(7)
+    if ((o.c || 0) > cool + 0.3) {
+      strike = 1
+      spring.v += 4
+    }
+    cool = o.c || 0
+    strike = max(0, strike - dt / 0.42)
+    if (o.f > 0 && hit < 0.4) ((hit = 1), (spring.v += 6))
+    hit = max(0, hit - dt * 4)
+    down += ((o.s === 'down' ? 1 : 0) - down) * k(9)
+    if (o.s !== was && was === 'run') spring.v += 3
+    was = o.s
+    const press = clamp(spring.to(0, dt), -0.4, 0.5),
+      go = sat(speed / 1.6),
+      run = sat((speed - 2.2) / 3),
+      calm = (1 - go) * (strike > 0 ? 0 : 1)
+    phase += dt * (3 + speed * 2.5) * go
+    // The blow: gather, throw, come back.
+    const u = 1 - strike,
+      blow = strike > 0 ? (u < 0.25 ? -0.55 * ease(u * 4) : u < 0.42 ? mix(-0.55, 1, ease((u - 0.25) / 0.17)) : 1 - ease((u - 0.42) / 0.58)) : 0
+    const a = act(t, 3, 5.6, 2.4),
+      sniff = a.which === 0 ? a.w * calm : 0,
+      wash = a.which === 1 && kind === 'porter' ? a.w * calm : 0,
+      watch = a.which === 2 ? a.w * calm : 0
+    squash(body, press * 0.6 + 0.05 * sin(t * 2.4) * calm + 0.14 * run * (0.5 - abs(sin(phase))))
+    body.position.set(0, abs(sin(phase)) * 0.07 * go + 0.05 * run - down * 0.16, blow * 0.12)
+    body.rotation.set(-down * 1.35, 0, 0)
+    const load = o.full ? 1 : 0
+    turn(B.body, 0.1 * go + 0.34 * run + blow * 0.28 + load * 0.2 - hit * 0.3, 0.16 * sin(phase) * go - blow * 0.3, lean * 0.5 + 0.07 * sin(phase) * go)
+    B.body.position.copy(B.body.userData.rest)
+    turn(B.chest, 0.04 * sin(t * 2.4) + blow * 0.2, -0.2 * sin(phase) * go + blow * 0.25 + watch * 0.3 * sin(a.u * 2.6), 0)
+    turn(B.head, -0.3 * run - load * 0.2 - blow * 0.3 - sniff * 0.35 + wash * 0.3 + 0.03 * sin(t * 2.1), 0.3 * sin(t * 0.8) * calm + watch * 0.7 * sin(a.u * 2.6) - 0.1 * sin(phase) * go, 0.1 * sin(t * 1.3) * calm)
+    for (const [k2, s] of [['L', -1], ['R', 1]]) turn(B['ear' + k2], -0.5 * run - hit * 0.6 + 0.1 * sin(t * 17) * sniff, 0, s * (-0.15 * run + 0.14 * max(0, sin(t * 2.7 + s * 2)) ** 8))
+    root.updateMatrixWorld(true)
+    /* Weapon first, then the hands reach for it. */
+    if (kind === 'lancer') {
+      const ready = max(sat((o.c || 0) * 3), strike > 0 ? 1 : 0)
+      main.position.set(mix(0.24, 0.13, ready), 0.42 + 0.03 * sin(phase * 2) * go, mix(0.16, 0.2 + blow * 0.34, ready))
+      main.rotation.set(mix(0.06 + 0.45 * run, 1.42, ready), 0, mix(-0.06, 0.1, ready))
+      grip(main, 0, 0.02, 0, 1)
+      ready > 0.3 ? grip(main, 0, 0.3, 0, 0) : loose(0)
+    } else if (kind === 'archer') {
+      const drawn = strike > 0 ? (u < 0.3 ? 1 : 0) : sat(1 - (o.c || 0) * 2.4) * (o.s === 'idle' && o.c > 0 ? 1 : 0),
+        up = max(drawn, strike > 0 ? 1 : 0, sat((o.c || 0) * 2))
+      main.position.set(mix(-0.24, -0.06, up), mix(0.36, 0.56, up), mix(0.16, 0.34, up))
+      main.rotation.set(mix(0.9, -0.06, up), 0, mix(0.2, 0.12, up))
+      const pull = drawn * 0.24,
+        p = main.userData.string.geometry.attributes.position
+      p.setXYZ(0, 0, 0.42, 0)
+      p.setXYZ(1, 0, 0, -pull)
+      p.setXYZ(2, 0, -0.42, 0)
+      p.needsUpdate = true
+      main.userData.dart.visible = drawn > 0.1
+      main.userData.dart.position.z = -pull
+      grip(main, 0, 0, 0.11, 0)
+      up > 0.4 ? grip(main, 0.02, 0, -pull - 0.02, 1) : loose(1)
+    } else if (kind === 'shield') {
+      const guard = max(sat((o.c || 0) * 2), hit, strike > 0 ? 1 : 0)
+      main.position.set(mix(-0.24, -0.06, guard), 0.4 + hit * 0.06, mix(0.14, 0.32, guard) - blow * 0.06)
+      main.rotation.set(-0.12, mix(-0.9, -0.12, guard), 0)
+      second.position.set(0.24, 0.4 + 0.1 * strike, 0.18 + blow * 0.3)
+      second.rotation.set(mix(0.5, 1.35, sat(blow)) - (blow < 0 ? 0.9 * -blow : 0), 0, -0.1)
+      grip(main, 0, 0, -0.02, 0)
+      grip(second, 0, 0, 0, 1)
+    } else {
+      if (load) {
+        // The bundle rides on the shoulders, both hands hold the strap.
+        for (const [i, s] of [[0, -1], [1, 1]]) hands[i].set(s * 0.13, 0.6, 0.1).applyMatrix4(body.matrixWorld)
+      } else if (wash > 0.05) for (const [i, s] of [[0, -1], [1, 1]]) hands[i].set(s * 0.08, 0.68 + 0.06 * sin(a.u * 13 + s), 0.3).applyMatrix4(body.matrixWorld)
+      else ((loose(0)), (loose(1)))
+    }
+    for (const [i, k2, s] of [[0, 'L', -1], [1, 'R', 1]]) {
+      pole.set(s * 0.8, -0.5, -0.6).applyQuaternion(root.quaternion)
+      reach(B['arm' + k2], B['fore' + k2], B['hand' + k2], hands[i], pole)
+      const gait = phase + (s > 0 ? PI : 0),
+        lift = max(0, sin(gait)) * (0.09 + 0.07 * run) * go
+      at.set(s * (0.12 + 0.03 * (strike > 0 ? 1 : 0)), 0.04 + lift + down * 0.3, -0.02 + cos(gait) * (0.12 + 0.13 * run) * go + (strike > 0 ? s * -0.1 : 0) + down * 0.2).applyMatrix4(root.matrixWorld)
+      if (!down) at.y += floor(at.x, at.z) - floor(root.position.x, root.position.z)
+      pole.set(s * 0.25, 0.1, 1).applyQuaternion(root.quaternion)
+      reach(B['thigh' + k2], B['shin' + k2], B['foot' + k2], at, pole)
+    }
+    tail.update(dt)
+    c.state.x = hit * hit * 0.4
+    function grip(g, X, Y, Z, i) {
+      g.updateMatrix()
+      hands[i].set(X, Y, Z).applyMatrix4(g.matrix).applyMatrix4(body.matrixWorld)
+    }
+    function loose(i) {
+      const s = i ? 1 : -1
+      hands[i].set(s * (0.23 + 0.02 * sin(t * 2.4)), 0.34 + 0.05 * run, 0.06 + 0.17 * sin(phase + (s > 0 ? 0 : PI)) * go).applyMatrix4(body.matrixWorld)
+    }
+  }
+  c.root.userData.pack = body
   return c.root
 }
 // The rose chafer that carries a fox across the lands.

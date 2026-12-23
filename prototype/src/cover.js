@@ -1,5 +1,5 @@
 // What grows where. The ground, the grass and the plants all ask this module.
-import { height, obstacles, lake, dist, nest, shore, packet, home, outposts, sites, deck } from './world.js'
+import { height, obstacles, lake, dist, nest, shore, packet, home, outposts, sites, deck, yard } from './world.js'
 import { lands, landWeights, surfaceAt, waterLevel, noise, cistern, cisternCamp, trail } from './lands.js'
 const { sin, min, max, abs, hypot } = Math
 export const smooth = (a, b, v) => {
@@ -126,6 +126,15 @@ export function cover(x, z, h, slope, o) {
     shade = min(shade, 0.42 + 0.58 * smooth(-0.4, 2.4, gap))
     if (gap < 0.25) o.dense = 0
   }
+  // The foxes tread the grass flat where they build.
+  if (yard.floor.length && hypot(x - home.x, z - home.z) < 34)
+    for (const v of yard.floor) {
+      const gap = hypot(v.x - x, v.z - z) - v.r
+      if (gap > 2) continue
+      if (gap < 0.45) o.dense = 0
+      else o.tall *= 0.55 + 0.22 * gap
+      shade = min(shade, 0.62 + 0.38 * smooth(-0.6, 1.6, gap))
+    }
   o.shade = shade
   return o
 }
