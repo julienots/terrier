@@ -56,7 +56,9 @@ export function hide(o = {}) {
             : 'outgoingLight+=diffuseColor.rgb*min(ember,1.3)*2.4;'
         }
         if(state.z>.001)outgoingLight+=vec3(2.6,.9,.2)*smoothstep(.13,.0,melt);
-        outgoingLight=mix(outgoingLight,vec3(1.7,1.45,1.25),state.x);`,
+        // A blow lights the outline and warms the body: the shape stays readable in a crowd.
+        float edge=1.-abs(dot(normalize(vViewPosition),normal));
+        outgoingLight+=state.x*(outgoingLight*.9+vec3(.12,.08,.05)+vec3(1.9,1.3,.75)*edge*edge);`,
       },
     },
   )

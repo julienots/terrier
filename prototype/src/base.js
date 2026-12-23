@@ -888,10 +888,11 @@ function batter(g, v, n, e) {
   }
 }
 // Damage from the defences. The caller of slain() removes the body.
-export function wound(g, e, v) {
+// Light burns without a break: it must not whiten the beast like a blow does.
+export function wound(g, e, v, burn = false) {
   if (e.hp <= 0) return
   e.hp -= v
-  e.flash = max(e.flash, 0.12)
+  if (!burn) e.flash = max(e.flash, 0.12)
   if (e.hp <= 0) {
     const i = g.enemies.indexOf(e)
     if (i >= 0) g.enemies.splice(i, 1)
@@ -951,13 +952,13 @@ function defend(g, dt) {
         e = foes.reduce((m, q) => (q.hp > 0 && dist(q, v) < o.range && (!m || q.max > m.max) ? q : m), null)
         v.e = e ? e.id : 0
       }
-      if (e) wound(g, e, o.hit * force * dt)
+      if (e) wound(g, e, o.hit * force * dt, true)
     } else if (v.k === 'lamp') {
       const o = effect.lamp(v.l)
       for (const e of foes)
         if (dist(e, v) < o.range) {
           e.slow = max(e.slow || 0, e.big ? o.slow * 0.5 : o.slow)
-          wound(g, e, o.hit * force * dt)
+          wound(g, e, o.hit * force * dt, true)
         }
     } else if (v.k === 'trap') {
       const o = effect.trap(v.l)

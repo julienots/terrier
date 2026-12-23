@@ -708,7 +708,7 @@ export async function makeView(canvas, tell = async () => {}) {
     L.aperture.value = film ? film.blur : zoom ? 1.35 : max(0.12, 0.6 - combat * 0.4 - flight * 0.4 - panorama * 0.4)
     L.bloom.value = 0.075 + 0.05 * night
     hurt = max(0, hurt - dt * 1.7)
-    L.hurt.value = max(hurt * 0.75, player.hp > 0 && player.hp < 30 ? 0.22 + 0.12 * sin(clock * 5) : 0, player.down > 0 ? 0.7 : 0)
+    L.hurt.value = max(hurt * 0.6, player.hp > 0 && player.hp < 30 ? 0.22 + 0.12 * sin(clock * 5) : 0, player.down > 0 ? 0.7 : 0)
     const wv = place.wave
     if (wv && wv.t < 1.3) {
       const q = project(wv, 1.5, true)
