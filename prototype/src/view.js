@@ -19,7 +19,7 @@ import { adventure } from './adventure.js'
 import { garden } from './garden.js'
 import { vec, attach, button, resource } from './models.js'
 import { cover, make } from './cover.js'
-import { lands, landWeights } from './lands.js'
+import { lands, landWeights, landAt } from './lands.js'
 import {
   loot,
   forage,
@@ -271,6 +271,46 @@ export async function makeView(canvas, tell = async () => {}) {
       listen?.('step', kind, i, m.speed || 0)
     }
   })
+  avatars.forEach((m, i) => {
+    m.userData.onCue = (name) => {
+      const { x, z } = m.position,
+        y = floor(x, z),
+        kind = surface(x, z)
+      if (name === 'skid') for (let k = 0; k < 5; k++) fx.step(x + Math.random() * 0.5 - 0.25, z + Math.random() * 0.5 - 0.25, y, kind, 1.3)
+      if (name === 'shake') for (let k = 0; k < 12; k++) fx.step(x + Math.random() - 0.5, z + Math.random() - 0.5, y + 0.3 + Math.random() * 1.2, 'water', 1.4)
+      listen?.(name, kind, i, 1)
+    }
+  })
+  // The foxes answer what happens around them.
+  const story = { freed: null }
+  function react(g) {
+    const s = g.saga,
+      now = { freed: s.freed.filter(Boolean).length, ended: !!s.ended, camps: s.camps.filter(Boolean).length, lights: Object.values(g.lights).filter(Boolean).length, ping: g.ping ? g.ping.t : 0 }
+    // A guest receives a new object for each frame: only a leap in time means another game.
+    const was = story.freed === null || abs(g.time - story.time) > 3 ? now : { ...story }
+    Object.assign(story, now, { time: g.time })
+    avatars.forEach((m, i) => {
+      if (!m.visible) return
+      const p = g.players[i],
+        o = memory[i],
+        play = m.userData.play
+      const land = Math.hypot(p.x, p.z) > 90 ? landAt(p.x, p.z)?.id : undefined
+      const calm = p.speed < 0.6 && !g.enemies.some((v) => dist(v, p) < 9)
+      // New horizons wait for the first pause of the walk.
+      if (land !== undefined && land !== o.land) o.wonder = !(o.seen ??= {})[land]
+      o.land = land
+      if (now.freed > was.freed || (now.ended && !was.ended)) play('cheer')
+      else if (now.camps > was.camps || now.lights > was.lights) {
+        const fire = nearest(p, [...lands.map((l) => l.camp), ...outposts])
+        if (fire && dist(fire, p) < 7) play('kindle')
+      } else if (now.ping > was.ping && g.ping.id === i) play('hail')
+      else if (o.wonder && calm && land !== undefined && !m.userData.acting()) {
+        o.wonder = false
+        o.seen[land] = true
+        play('awe')
+      }
+    })
+  }
   function players(g, id, dt) {
     avatars.forEach((m, i) => {
       const p = g.players[i],
@@ -296,9 +336,10 @@ export async function makeView(canvas, tell = async () => {}) {
       m.rotation.z = p.ride ? sway.z * 0.9 : 0
       let gaze = null
       const foe = g.enemies.length ? nearest(p, g.enemies) : null
-      if (foe && dist(foe, p) < 13) gaze = { x: foe.x, z: foe.z, y: floor(foe.x, foe.z) }
-      else if (g.saga.fight && dist(g.saga.fight, p) < 30) gaze = g.saga.fight
-      else if (g.boss && dist(g.boss, p) < 20) gaze = g.boss
+      if (foe && dist(foe, p) < 13) gaze = { x: foe.x, z: foe.z, y: floor(foe.x, foe.z), foe: dist(foe, p) < 9 }
+      else if (g.saga.fight && dist(g.saga.fight, p) < 30) gaze = { x: g.saga.fight.x, z: g.saga.fight.z, foe: dist(g.saga.fight, p) < 17 }
+      else if (g.boss && dist(g.boss, p) < 20) gaze = { x: g.boss.x, z: g.boss.z, foe: true }
+      else if (g.duo && dist(g.players[1 - i], p) < 6) gaze = g.players[1 - i]
       m.userData.animate(p, clock, g.button.held.includes(i), dt, aboard, g.boat.crew[1] === i && g.boat.paddling, gaze)
       const place = soak(p.x, p.z)
       // Landings, dodges, falls and cuts leave a mark on the ground and in the lens.
@@ -439,6 +480,7 @@ export async function makeView(canvas, tell = async () => {}) {
     Object.assign(api.weather, { rain: hour.rain, night, gust: Math.min(1, air[34] || 0) })
     sun.shadow.normalBias = 0.02 + half * 0.0008
     players(g, id, dt)
+    react(g)
     gatherables(g, player)
     innerGarden(g, player, night, dt)
     updateQuest(g, player, clock, house.visible)
@@ -652,6 +694,7 @@ export async function makeView(canvas, tell = async () => {}) {
       render(g, 0, 0.5, 0.35, 0)
     },
     veil: (r, g, b, a) => post.look.veil.value.set(r, g, b, a),
+    avatars,
     get quality() {
       return quality
     },

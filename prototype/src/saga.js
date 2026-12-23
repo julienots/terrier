@@ -380,10 +380,10 @@ function advanceWild(g, players, dt) {
         e.s = 'chase'
         e.t = 0
       } else {
-        // Wander in small arcs around the den.
+        // Wander in small arcs around the den, with halts to scratch, dance or look about.
         const a = g.time * 0.24 + e.id * 2.1
         const goal = { x: e.ox + 4.5 * sin(a), z: e.oz + 4.5 * cos(a * 1.3) }
-        if (dist(e, goal) > 0.8) {
+        if ((g.time * 0.09 + e.id * 0.37) % 1 > 0.45 && dist(e, goal) > 0.8) {
           face(e, goal, dt, 3)
           step(f.pace * 0.36)
         }

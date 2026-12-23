@@ -2,7 +2,7 @@
 
 Jeu mobile 3D en coop : deux minuscules êtres bipèdes dans une forêt gigantesque, une souche creuse à agrandir, de l'exploration et de l'automatisation le jour, la défense de la base la nuit. Jouable seul ou à deux sur la même partie (rejoindre et quitter à tout moment).
 
-## [Terrier 1.0 · La Ronce](prototype/README.md)
+## [Terrier 1.1 · La Ronce](prototype/README.md)
 
 Un domaine de huit terres, 36 fois plus grand que la version 0.6, une grande quête avec sa fin, une monture, des corps articulés et un rendu entièrement refait.
 

@@ -97,6 +97,14 @@ export class Chain {
       c.setFromMatrixPosition(bone.matrixWorld)
       const length = this.rest[i].length() * bone.matrixWorld.getMaxScaleOnAxis()
       p.sub(c).setLength(length).add(c)
+      if (this.low) {
+        const y = this.low(i, p)
+        if (p.y < y) {
+          p.y = y
+          v.y = Math.max(0, v.y)
+          p.sub(c).setLength(length).add(c)
+        }
+      }
       q.copy(bone.quaternion)
       m.copy(bone.matrixWorld).invert()
       r.setFromUnitVectors(b.copy(this.rest[i]).normalize(), d.copy(p).applyMatrix4(m).normalize())

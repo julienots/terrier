@@ -3,6 +3,7 @@ import { floor, clamp } from './world.js'
 import { beast, bonesOf } from './assets.js'
 import { skeleton, reach, Chain, ease, mix, sat } from './rig.js'
 import { lambert } from './matter.js'
+import { Spring } from './moves.js'
 
 const { sin, cos, abs, PI, exp, max, min, hypot } = Math
 const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -133,7 +134,7 @@ class Walker {
 }
 // Values eased towards the current behaviour of the animal.
 function mood() {
-  return { wind: 0, lunge: 0, stun: 0, rise: 0, speed: 0, x: NaN, z: 0, hit: 0, turn: 0, a: 0, dead: 0 }
+  return { bounce: new Spring(210, 11), sway: new Spring(120, 9), lunged: 0, jolt: 0, ease: 0, wind: 0, lunge: 0, stun: 0, rise: 0, speed: 0, x: NaN, z: 0, hit: 0, turn: 0, a: 0, dead: 0 }
 }
 function feel(m, o, dt) {
   const k = 1 - exp(-14 * dt)
@@ -151,13 +152,37 @@ function feel(m, o, dt) {
   m.lunge += (max(old, o.s === 'lunge' ? 1 : 0) - m.lunge) * (1 - exp(-24 * dt))
   m.stun += ((o.s === 'stun' ? 1 : 0) - m.stun) * k
   m.rise += ((o.s === 'rise' ? 1 : 0) - m.rise) * (o.s === 'rise' ? 1 : 1 - exp(-6 * dt))
+  if (o.flash > 0 && m.hit < 0.6) {
+    // Every blow lands on a side: the body gives way there, then swings back.
+    m.bounce.v += 5
+    m.sway.v += (m.jolt = m.jolt > 0 ? -1 : 1) * 7
+  }
   if (o.flash > 0) m.hit = 1
+  const leap = o.s === 'lunge' || old > 0.05
+  if (leap && !m.lunged) m.bounce.v -= 6
+  if (!leap && m.lunged) m.bounce.v += 6.5
+  m.lunged = leap
+  m.press = clamp(m.bounce.to(m.wind * 0.3, dt), -0.4, 0.6)
+  m.tip = clamp(m.sway.to(0, dt), -0.6, 0.6)
+  const free = m.speed < 0.4 && m.wind < 0.05 && m.lunge < 0.05 && !o.dying && o.s !== 'stun' && o.s !== 'rise'
+  m.ease += ((free ? 1 : 0) - m.ease) * (1 - exp(-(free ? 3 : 12) * dt))
   m.hit = max(0, m.hit - dt * 6)
+}
+// A quiet animal keeps itself busy: each gesture lasts about two seconds, then it waits.
+const act = (t, n, every = 5.2, length = 2.2) => {
+  const u = t % every,
+    which = Math.floor(t / every) % n
+  return { which, u, w: ease(sat(u * 4)) * ease(sat((length - u) * 4)) }
+}
+const squash = (body, v) => {
+  const y = 1 - v * 0.4,
+    x = 1 / Math.sqrt(y)
+  body.scale.set(x, y, x)
 }
 function finish(c, m, o, dt) {
   if (o.dying) m.dead = min(1, m.dead + dt / 0.85)
   else m.dead = 0
-  c.state.x = m.hit * m.hit * 0.75 * (1 - m.dead)
+  c.state.x = m.hit * m.hit * 0.5 * (1 - m.dead)
   c.state.y = 1 + m.wind * 1.6 + m.lunge
   c.state.z = max(m.dead, m.rise * 0.45)
   c.mesh.visible = m.dead < 0.99
@@ -178,12 +203,16 @@ function spider() {
     root.rotation.y = o.angle
     root.updateMatrixWorld(true)
     const rear = m.wind * 0.55 - m.lunge * 0.35
-    body.position.y = 0.04 * sin(t * 2.2) * (1 - m.dead) + 0.03 * sin(t * m.speed * 3) - m.wind * 0.14 + m.lunge * 0.12 - m.dead * 0.42 - m.stun * 0.25 - m.rise * 0.4
+    const a = act(t, 3),
+      groom = a.which === 0 ? a.w * m.ease : 0,
+      tap = a.which === 1 ? a.w * m.ease : 0,
+      look = a.which === 2 ? a.w * m.ease : 0
+    body.position.y = 0.04 * sin(t * 2.2) * (1 - m.dead) + 0.03 * sin(t * m.speed * 3) - m.wind * 0.14 + m.lunge * 0.12 - m.dead * 0.42 - m.stun * 0.25 - m.rise * 0.4 - m.press * 0.34 + look * 0.16
     body.position.z = -m.wind * 0.35 + m.lunge * 0.4 + m.hit * -0.25
-    turn(B.body, -rear + m.hit * -0.3, m.turn * 0.25 + 0.04 * sin(t * 9) * m.wind, 0.05 * sin(t * 1.7) + m.stun * 0.2 * sin(t * 18))
+    turn(B.body, -rear + m.hit * -0.3 - groom * 0.22 - look * 0.16, m.turn * 0.25 + 0.05 * sin(t * 23) * m.wind + look * 0.5 * sin(a.u * 3.4), 0.05 * sin(t * 1.7) + m.stun * 0.2 * sin(t * 18) + m.tip * 0.6)
     B.body.position.copy(B.body.userData.rest)
-    turn(B.belly, 0.08 * sin(t * 2.9) + m.wind * 0.35, m.turn * -0.4, 0)
-    B.belly.scale.setScalar(1 + 0.025 * sin(t * 3.1))
+    turn(B.belly, 0.08 * sin(t * 2.9) + m.wind * 0.35 - m.press * 0.5 + groom * 0.12, m.turn * -0.4 - m.tip * 0.5, 0)
+    B.belly.scale.setScalar(1 + 0.025 * sin(t * 3.1) + 0.06 * m.wind * (1 + sin(t * 14)) + m.press * 0.12)
     root.updateMatrixWorld(true)
     walk.update(root, dt, m.speed, (l, p) => {
       // The two front legs rise before the strike.
@@ -192,6 +221,11 @@ function spider() {
         const curl = m.dead
         const q = vec(l.side * mix(0.5, 0.2, curl), up * 1.5 + curl * 0.45, mix(1.35 + 0.2 * sin(t * 16 + l.side), 0.1, curl)).applyMatrix4(root.matrixWorld)
         p.lerp(q, max(up, curl))
+      } else if (l.row === 0 && groom + tap > 0.01) {
+        // Clean one front leg after the other, or drum on the ground.
+        const q = groom > 0.01 ? vec(l.side * (0.14 + 0.09 * sin(a.u * 11)), 0.66 + 0.12 * sin(a.u * 11 + l.side * 1.6), 0.86) : vec(l.side * 0.62, 0.02 + 0.3 * max(0, sin(a.u * 17 + (l.side > 0 ? PI : 0))), 1.12)
+        q.applyMatrix4(root.matrixWorld)
+        p.lerp(q, max(groom, tap))
       }
     })
     finish(c, m, o, dt)
@@ -211,6 +245,9 @@ function slug() {
     feel(m, o, dt)
     const t = clock + o.id * 2.3
     crawl += dt * (1.2 + m.speed * 2.1)
+    const a = act(t, 2, 6.5, 3.4),
+      rise = a.which === 0 ? a.w * m.ease : 0,
+      shy = max(m.hit, m.wind * 0.85, m.stun * 0.7, a.which === 1 ? a.w * m.ease * 0.6 : 0)
     root.rotation.y = o.angle
     // A wave of muscle travels from the tail to the head.
     S.forEach((b, i) => {
@@ -218,14 +255,16 @@ function slug() {
       b.position.copy(b.userData.rest)
       if (i) b.position.z *= 1 + 0.17 * w * min(1, 0.3 + m.speed * 0.4) - m.wind * 0.26 + m.lunge * 0.42 - m.dead * 0.25
       b.position.y += i ? 0 : -m.dead * 0.12
-      turn(b, (i ? -0.05 : 0) * w - (i > 2 ? m.wind * 0.42 - m.lunge * 0.3 : 0) + (i > 3 ? 0.22 * m.lunge : 0), m.turn * 0.2 + 0.09 * sin(t * 0.9 - i * 0.7), 0.03 * w)
-      const fat = 1 - 0.09 * w + m.wind * 0.12 - m.lunge * 0.12 + m.hit * 0.14
+      turn(b, (i ? -0.05 : 0) * w - (i > 2 ? m.wind * 0.42 - m.lunge * 0.3 : 0) + (i > 3 ? 0.22 * m.lunge : 0) - (i === 2 ? 0.42 : i === 3 ? 0.36 : i === 4 ? -0.3 : 0) * rise, m.turn * 0.2 + 0.09 * sin(t * 0.9 - i * 0.7) + (i > 2 ? 0.3 * rise * sin(a.u * 2.1) : 0) + m.tip * (i - 2) * 0.12, 0.03 * w + m.tip * 0.1)
+      const fat = 1 - 0.09 * w + m.wind * 0.12 - m.lunge * 0.12 + m.hit * 0.14 + m.press * (0.22 + 0.12 * sin(i * 1.6 - t * 9))
       b.scale.set(fat, fat * (1 - m.dead * 0.55), 1)
     })
     body.position.y = m.lunge * 0.22 - m.rise * 0.5
     root.updateMatrixWorld(true)
-    turn(B.eyeL, 0.15 * sin(t * 1.7), 0, 0.12 * sin(t * 1.1))
-    turn(B.eyeR, 0.15 * sin(t * 1.9 + 1), 0, 0.12 * sin(t * 1.3))
+    // The eye stalks search the air one by one and shrink at the first shock.
+    turn(B.eyeL, 0.3 * sin(t * 1.7) - m.lunge * 0.5, 0, 0.22 * sin(t * 1.1) + rise * 0.3)
+    turn(B.eyeR, 0.3 * sin(t * 1.9 + 1) - m.lunge * 0.5, 0, 0.22 * sin(t * 1.3) - rise * 0.3)
+    for (const k of ['eyeL', 'eyeR']) B[k].scale.setScalar(1 - 0.5 * ease(sat(shy)) + 0.12 * rise)
     eyes.forEach((v) => v.update(dt))
     finish(c, m, o, dt)
   }
@@ -247,27 +286,36 @@ function imp() {
       run = sat((m.speed - 2) / 4)
     phase += dt * (m.speed * 2.35)
     root.rotation.y = o.angle
-    const hop = abs(sin(phase)) * 0.12 * run
+    const a = act(t, 4, 4.4, 2.4),
+      doing = (n) => (a.which === n ? a.w * m.ease : 0),
+      dance = doing(0),
+      scratch = doing(1),
+      peek = doing(2),
+      yawn = doing(3)
+    const jig = dance * abs(sin(a.u * 9.4)),
+      hop = abs(sin(phase)) * 0.12 * run + jig * 0.13
+    squash(body, m.press + 0.22 * run * (0.5 - abs(sin(phase))) + dance * 0.3 * (0.45 - abs(sin(a.u * 9.4))) - peek * 0.16 - yawn * 0.14 * sin(PI * sat(a.u / 2.2)))
     body.position.y = 0.02 * sin(t * 3.4) + hop - m.wind * 0.12 + m.lunge * 0.3 - m.rise * 0.9 - m.dead * 0.25
     body.position.z = -m.wind * 0.16 + m.lunge * 0.2
     B.body.position.copy(B.body.userData.rest)
-    turn(B.body, 0.12 * go + 0.35 * run - m.wind * 0.4 + m.lunge * 0.75 - m.hit * 0.5 + m.dead * 1.2, 0.2 * sin(phase) * go, 0.1 * sin(phase) * go + m.stun * 0.25 * sin(t * 20))
-    turn(B.head, -0.2 * run + m.wind * 0.35 - m.lunge * 0.6 + 0.06 * sin(t * 2.3), 0.35 * sin(t * 1.1) * (1 - go) - 0.12 * sin(phase) * go, 0.16 * sin(t * 1.7) * (1 - go))
+    turn(B.body, 0.12 * go + 0.35 * run - m.wind * 0.4 + m.lunge * 0.75 - m.hit * 0.5 + m.dead * 1.2 + scratch * 0.2 - yawn * 0.25, 0.2 * sin(phase) * go + dance * 0.45 * sin(a.u * 4.7) + peek * 0.4 * sin(a.u * 3.1) + 0.06 * sin(t * 26) * m.wind, 0.1 * sin(phase) * go + m.stun * 0.25 * sin(t * 20) + m.tip * 0.9 + dance * 0.2 * sin(a.u * 9.4) + scratch * 0.16)
+    turn(B.head, -0.2 * run + m.wind * 0.35 - m.lunge * 0.6 + 0.06 * sin(t * 2.3), 0.35 * sin(t * 1.1) * (1 - go) - 0.12 * sin(phase) * go, 0.16 * sin(t * 1.7) * (1 - go) - m.tip * 0.6 - scratch * 0.38 + dance * 0.3 * cos(a.u * 9.4))
     root.updateMatrixWorld(true)
     for (const [k, s] of [
       ['L', -1],
       ['R', 1],
     ]) {
-      const a = phase + (s > 0 ? PI : 0),
-        lift = max(0, sin(a)) * 0.16 * go,
-        fz = cos(a) * 0.2 * go
-      at.set(s * 0.12, 0.05 + lift, -0.02 + fz).applyMatrix4(root.matrixWorld)
+      const gait = phase + (s > 0 ? PI : 0),
+        kick = dance * max(0, s * sin(a.u * 4.7)),
+        lift = max(0, sin(gait)) * 0.16 * go + jig * 0.12 + kick * 0.1,
+        fz = cos(gait) * 0.2 * go
+      at.set(s * (0.12 + kick * 0.14 + m.wind * 0.05), 0.05 + lift, -0.02 + fz + s * 0.1 * m.wind).applyMatrix4(root.matrixWorld)
       at.y += floor(at.x, at.z) - floor(root.position.x, root.position.z) + max(0, body.position.y - 0.05) * m.lunge * root.scale.x
       pole.set(s * 0.3, 0.1, 1).applyQuaternion(root.quaternion)
       reach(B['thigh' + k], B['shin' + k], B['foot' + k], at, pole)
       const threat = max(m.wind, m.lunge * 0.4)
-      turn(B['arm' + k], -0.7 * run - threat * 1.7 + m.lunge * -1.1 + 0.4 * sin(a) * go, 0, s * (0.25 + 0.2 * sin(t * 2.6 + s) + threat * 0.6 + run * 0.4))
-      turn(B['fore' + k], -0.5 - threat * 0.6 + m.lunge * 0.7, 0, 0)
+      turn(B['arm' + k], -0.7 * run - threat * 1.7 + m.lunge * -1.1 + 0.4 * sin(gait) * go - (s < 0 ? scratch * 2.3 : 0) - yawn * 1.9 - peek * (s > 0 ? 1.5 : 0) - dance * 0.7, 0, s * (0.25 + 0.2 * sin(t * 2.6 + s) + threat * 0.6 + run * 0.4 + dance * (0.9 + 0.5 * sin(a.u * 9.4 + s)) + yawn * 0.7 - (s < 0 ? scratch * 0.35 : 0)))
+      turn(B['fore' + k], -0.5 - threat * 0.6 + m.lunge * 0.7 - (s < 0 ? scratch * (0.9 + 0.35 * sin(a.u * 24)) : 0) - (s > 0 ? peek * 1.1 : 0) + yawn * 0.4, 0, 0)
       turn(B['hand' + k], 0.4 * sin(t * 12 + s) * m.wind - m.lunge * 0.5, 0, 0)
     }
     finish(c, m, o, dt)
@@ -302,7 +350,14 @@ export function mount(tint = 0xffffff) {
   let show = 0,
     beat = 0,
     lean = 0,
-    tilt = 0
+    tilt = 0,
+    fell = 0,
+    up = false,
+    tucked = 0,
+    pitch = 0,
+    last = 0
+  const bounce = new Spring(150, 11),
+    nod = new Spring(90, 8)
   root.userData.sway = { y: 0, x: 0, z: 0 }
   root.userData.animate = (p, clock, dt) => {
     show += ((p.ride ? 1 : 0) - show) * (1 - exp(-10 * dt))
@@ -324,14 +379,37 @@ export function mount(tint = 0xffffff) {
     lean += (clamp(-da * 0.35, -0.2, 0.2) - lean) * (1 - exp(-7 * dt))
     root.position.set(p.x, g, p.z)
     root.userData.high = 0
-    const bob = 0.035 * sin(beat * 2.2)
+    // Leave the ground with a push, land on six bent legs.
+    const flying = p.y > 0.04
+    if (flying && !up) bounce.v -= 2.6
+    if (!flying && up) bounce.v += 2 + min(5, abs(fell) * 0.36)
+    up = flying
+    fell = p.vy
+    const accel = dt > 0 ? clamp((p.speed - last) / dt / 40, -1, 1) : 0
+    last = p.speed
+    tucked += ((flying ? 1 : 0) - tucked) * (1 - exp(-14 * dt))
+    pitch += ((flying ? clamp(p.vy * -0.035, -0.32, 0.36) : 0) - accel * 0.12 - pitch) * (1 - exp(-9 * dt))
+    const calm = sat(1 - p.speed * 1.5) * (1 - tucked),
+      a = act(clock, 3, 5, 2.4),
+      rub = a.which === 0 ? a.w * calm : 0,
+      shiver = a.which === 1 ? a.w * calm : 0
+    const press = clamp(bounce.to(0, dt), -0.35, 0.5),
+      bob = 0.035 * sin(beat * 2.2) * (1 - tucked) - press * 0.42 + 0.014 * sin(clock * 2.3) * calm + 0.012 * sin(clock * 61) * shiver
     body.position.y = bob + p.y / root.scale.x
-    turn(B.body, tilt + 0.02 * sin(beat * 2.2 + 1), 0, lean + 0.025 * sin(beat * 1.1))
-    turn(B.head, 0.05 * sin(clock * 1.7) - 0.04 * sin(beat * 2.2), clamp(da, -0.35, 0.35), 0)
-    Object.assign(root.userData.sway, { y: (bob + p.y / 0.86) * 0.86, x: tilt, z: lean })
+    turn(B.body, tilt + pitch + 0.02 * sin(beat * 2.2 + 1), 0.02 * sin(beat * 1.1), lean + 0.025 * sin(beat * 1.1) + 0.02 * sin(clock * 57) * shiver)
+    turn(B.head, 0.05 * sin(clock * 1.7) - 0.04 * sin(beat * 2.2) - tilt * 0.4 - pitch * 0.6 + rub * 0.22 + clamp(nod.to(press * 0.6, dt), -0.4, 0.4), clamp(da, -0.35, 0.35) + 0.2 * sin(clock * 0.8) * calm, 0.08 * sin(clock * 1.1) * calm)
+    Object.assign(root.userData.sway, { y: (bob + p.y / 0.86) * 0.86, x: tilt + pitch, z: lean })
     root.updateMatrixWorld(true)
     walk.update(root, dt, p.speed, (l, q) => {
-      if (p.y > 0) q.y += p.y
+      if (tucked > 0.01) {
+        // In the air the legs fold under the shell and open again before the ground.
+        const open = sat(-fell / 11),
+          at = vec(l.side * mix(0.85, 1.25, open), 0.62 - 0.42 * open + p.y / root.scale.x + 0.05 * sin(clock * 17 + l.row * 2), l.home.z * 0.8 - 0.2)
+        q.y += p.y
+        q.lerp(at.applyMatrix4(root.matrixWorld), tucked)
+      } else if (rub > 0.01 && l.row === 0) {
+        q.lerp(vec(l.side * (0.17 + 0.09 * sin(a.u * 12)), 0.62 + 0.09 * sin(a.u * 12 + l.side), 1.72).applyMatrix4(root.matrixWorld), rub)
+      }
     })
   }
   return c

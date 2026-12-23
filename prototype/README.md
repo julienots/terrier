@@ -1,6 +1,6 @@
 # Terrier · La Ronce
 
-Version 1.0 d’un jeu d’aventure 3D en français, en solo ou à deux. Le jardin d’origine est devenu le centre d’un domaine de 540 unités de rayon, 36 fois plus grand, sans chargement entre les lieux. Une encre noire, la Ronce, en étouffe les huit terres. Le but du jeu est de la remonter jusqu’à sa source.
+Version 1.1 d’un jeu d’aventure 3D en français, en solo ou à deux. Le jardin d’origine est devenu le centre d’un domaine de 540 unités de rayon, 36 fois plus grand, sans chargement entre les lieux. Une encre noire, la Ronce, en étouffe les huit terres. Le but du jeu est de la remonter jusqu’à sa source.
 
 | La souche | Le Bois aux Lueurs |
 |---|---|
@@ -31,7 +31,7 @@ Les terres se font dans n’importe quel ordre. Soixante-quatre **gouttes de ros
 
 ## Jouer sur Android
 
-L’APK 1.0 se construit avec le [guide Android](android/README.md). La [version 0.6](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk) reste en téléchargement tant que la 1.0 n’est pas signée avec la clé d’origine.
+L’APK 1.1 se construit avec le [guide Android](android/README.md). La [version 0.6](https://raw.githubusercontent.com/julienots/terrier/telechargement/Terrier-0.6.0.apk) reste en téléchargement tant que la 1.1 n’est pas signée avec la clé d’origine.
 
 ## Les quatre feux
 

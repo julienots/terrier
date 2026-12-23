@@ -103,6 +103,34 @@ function drawings() {
       d[i] = tanh(2.2 * sin(TAU * (118 * t - 60 * t * t)) * exp(-t * 11) + noise() * exp(-t * 60) * 0.6) * 0.62
     }
   })
+  // A small animal yawn: a breath, then a squeak that slides down.
+  list.yawn = make(1.5, (d) => {
+    const f = band(900, 2.4, rate),
+      g = band(2300, 4, rate)
+    let a = 0
+    for (let i = 0; i < d.length; i++) {
+      const t = i / rate,
+        u = i / d.length,
+        open = sin(PI * pow(u, 0.8)) ** 1.5
+      a += (TAU * (330 + 260 * sin(PI * pow(u, 0.55)) - 150 * u + 7 * sin(t * 34))) / rate
+      const v = sin(a) + 0.5 * sin(2 * a) + 0.24 * sin(3 * a),
+        n = noise()
+      d[i] = open * (0.16 * v * sin(PI * min(1, u * 1.35)) ** 2 + 0.36 * f(n + v * 0.25) + 0.12 * g(n))
+    }
+  })
+  // Wet fur and ears flapping, faster then slower.
+  list.ruffle = make(1.1, (d) => {
+    const f = band(1300, 0.8, rate),
+      g = low(420, rate)
+    let a = 0
+    for (let i = 0; i < d.length; i++) {
+      const u = i / d.length,
+        n = noise()
+      a += (TAU * (8 + 7 * sin(PI * u))) / rate
+      const flap = pow(0.5 + 0.5 * sin(a), 3)
+      d[i] = sin(PI * pow(u, 0.7)) * (0.12 + flap) * (f(n) * 0.9 + g(n) * 1.3)
+    }
+  })
   list.dash = make(0.36, (d) => {
     const f = low(1700, rate),
       g = low(500, rate)
@@ -711,6 +739,10 @@ export function makeAudio(given) {
     dash: () => play('dash', { v: 0.6 }),
     swing: (_, who, combo) => play('swing' + (combo || 0), { v: 0.8, rate: 1 - (combo === 2 ? 0.14 : 0) }),
     hurt: () => play('hurt', { v: 1 }),
+    skid: (kind) => (calls.step(kind, 0, 9), play('dash', { v: 0.42, rate: 0.62 }), play('dash', { v: 0.2, rate: 1.5 })),
+    flip: () => play('swing0', { v: 0.42, rate: 0.72 }),
+    yawn: (_, who) => play('yawn', { v: who ? 0.24 : 0.36, wet: 0.2 }),
+    shake: () => (play('ruffle', { v: 0.6, wet: 0.15 }), play('step.water1', { v: 0.45, rate: 1.3 })),
     mount: () => (play('chirr', { v: 0.5 }), play('dash', { v: 0.4, rate: 0.8 })),
     dismount: () => play('chirr', { v: 0.3, rate: 0.8 }),
     dew() {

@@ -51,6 +51,11 @@ Les terres se font dans n’importe quel ordre. Le carnet propose toujours une �
 - Marche, course, sprint, saut, chute, réception, roulade, enchaînement de trois coups, tir, récolte, portage, rame, nage, vol, monture, blessure, attente animée.
 - Queue, oreilles, écharpe et sacoche réagissent par ressorts.
 - Les insectes posent leurs pattes l’une après l’autre.
+- Visage articulé (1.1) : mâchoire, langue, crocs, sourcils, sourire, deux paupières. Les yeux partent avant la tête.
+- Onze gestes en courbes continues (`src/moves.js`) : guetter, se gratter, s’étirer, essuyer l’aiguille, flairer, se réchauffer, s’ébrouer, fêter, saluer, souffler sur les braises, s’émerveiller. Le jeu les lance seul. Le combat, un saut ou un départ les coupe aussitôt.
+- Poids : écrasement et étirement, freinage talons plantés, salto du grand saut, garde face à l’ennemi, coups qui s’enchaînent sans repasser par le repos.
+- Repos : le renard s’assied, enroule sa queue, puis s’endort.
+- Bêtes : gestes propres à chaque espèce, élan lisible avant l’attaque, corps qui cède du côté du coup.
 - Caméra amortie, anticipation, élan au sprint, secousse à l’impact.
 
 ## 4. Image
