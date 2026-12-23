@@ -1,9 +1,35 @@
 import { build } from 'esbuild'
-import { readFile, mkdir, writeFile } from 'node:fs/promises'
+import { readFile, mkdir, writeFile, readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 const load = (path) => readFile(new URL(path, import.meta.url), 'utf8')
 const url = async (path, type) =>
   'data:' + type + ';base64,' + (await readFile(new URL(path, import.meta.url))).toString('base64')
+// Gather every texture of the assets folder in one importable list.
+const gallery = {
+  name: 'textures',
+  setup(b) {
+    b.onResolve({ filter: /^textures:all$/ }, () => ({ path: 'all', namespace: 'textures' }))
+    b.onLoad({ filter: /.*/, namespace: 'textures' }, async () => {
+      const dir = fileURLToPath(new URL('assets/', import.meta.url))
+      const names = (await readdir(dir)).filter((f) => f.endsWith('.webp'))
+      return {
+        contents:
+          names.map((f, i) => `import t${i} from ${JSON.stringify(dir + f)}`).join('\n') +
+          `\nexport default {${names.map((f, i) => JSON.stringify(f.slice(0, -5)) + ':t' + i).join(',')}}`,
+        resolveDir: dir,
+      }
+    })
+  },
+}
+export const options = {
+  bundle: true,
+  loader: { '.webp': 'dataurl', '.bin': 'binary' },
+  plugins: [gallery],
+  format: 'iife',
+  minify: true,
+  write: false,
+  target: 'es2020',
+}
 export async function bundle() {
   const [html, css, cover, heading, ui, code, ...licenses] = await Promise.all([
     load('src/index.html'),
@@ -12,13 +38,8 @@ export async function bundle() {
     url('node_modules/@fontsource/fraunces/files/fraunces-latin-900-normal.woff2', 'font/woff2'),
     url('node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2', 'font/woff2'),
     build({
-      entryPoints: ['src/main.js'],
-      bundle: true,
-      loader: { '.webp': 'dataurl' },
-      format: 'iife',
-      minify: true,
-      write: false,
-      target: 'es2020',
+      entryPoints: [fileURLToPath(new URL('src/main.js', import.meta.url))],
+      ...options,
     }),
     load('textures/credits.md'),
     ...['three', '@fontsource/nunito', '@fontsource/fraunces'].map((name) =>
