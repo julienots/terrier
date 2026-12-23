@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#183c30">
 <link rel="icon" href="data:,">
-<title>Terrier · Les sept notes</title>
+<title>Terrier · La Ronce</title>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <canvas id="world" aria-label="Le jardin en trois dimensions"></canvas>
-<main id="title">
+<main id="title" hidden>
   <div class="top-tools">
     <button class="round audio" aria-label="Son" data-icon="sound"></button>
     <button class="round" id="full" aria-label="Plein écran" data-icon="full"></button>
@@ -18,13 +18,13 @@
   <div class="logo">
     <svg viewBox="0 0 108 78" class="sprout"><path fill="#679834" stroke="#384c21" stroke-width="4" d="M56 71Q85 61 98 12Q50 12 56 71M53 62Q20 59 7 28Q51 22 53 62"/><path fill="#b9d656" d="M57 63Q60 18 95 15Q85 38 57 63M49 58Q42 29 13 30Z"/><path stroke="#304323" stroke-width="4" fill="none" stroke-linecap="round" d="M51 76Q57 53 81 30M53 68Q48 52 28 41"/></svg>
     <h1>Terrier</h1>
-    <div class="tag"><i></i>Les sept notes<i></i></div>
+    <div class="tag"><i></i>La Ronce<i></i></div>
   </div>
   <div id="play-menu">
     <button id="play" class="gold" data-icon="play">Jouer</button>
     <button id="join" data-icon="duo">Rejoindre</button>
   </div>
-  <div id="version">v0.6</div>
+  <div id="version">v1.0</div>
 </main>
 <section id="hud" hidden>
   <div id="vitals">
@@ -45,10 +45,13 @@
   <button id="goal"><span data-icon="compass" id="pointer"></span><b></b><small></small></button>
   <div id="guardian" hidden><div><b>La Baveuse</b><span></span></div><div class="bar"><i></i></div><small></small></div>
   <div id="target" hidden></div>
+  <div id="banner" aria-live="polite"><small></small><b></b><i></i></div>
   <div id="toast" hidden></div>
   <div id="joystick"><div></div></div>
   <div id="pad">
     <button class="round" data-icon="roll" id="dodge" aria-label="Esquive"></button>
+    <button class="round" data-icon="jump" id="leap" aria-label="Sauter" hidden></button>
+    <button class="round" data-icon="beetle" id="ride" aria-label="Monture" hidden></button>
     <button class="round" id="attack" data-icon="sword" aria-label="Attaque"></button>
     <button class="round gold" id="use"><span id="action"></span><b id="verb"></b></button>
   </div>
@@ -65,6 +68,15 @@
  <h2 id="heading"></h2>
  <div id="content"></div>
 </section></div>
-<div id="loading" hidden><div class="seed"></div><b>Le jardin s’éveille…</b></div>
+<section id="film" hidden aria-live="polite"><p></p><button id="skip">Passer</button></section>
+<section id="credits" hidden><div></div><button id="uncredit" class="gold">Continuer à explorer</button></section>
+<section id="loading">
+  <svg class="grove" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path fill="#1c4434" d="M0 400V170q40-90 70-10 20-120 62-20 34-80 66 14 30-150 74-26 40-60 60 34 34-110 78-8 40-70 66 20 30-130 80-14 40-54 64 24 26-120 74-16 40-80 72 20 30-104 70-6 44-70 66 16 30-130 78-20 36-60 62 26 30-100 76-10 40-66 82 22V400Z"/><path fill="#143528" d="M0 400V262q50-70 86 4 22-96 70-6 40-64 76 10 26-110 76-8 44-54 70 22 28-92 80-6 44-58 74 14 30-104 78-4 42-50 68 18 32-96 80-10 40-54 72 16 28-92 78-2 44-60 74 14 30-90 78 0 34-40 60 10V400Z"/><path fill="#ffcf6e" d="M590 330q-40-6-46-44 0-8 8-6 14 4 20 14 26-10 52 0 8-10 22-14 8-2 8 6-6 38-46 44-9 4-18 0"/><path fill="#143528" d="M577 304a5 6 0 1 0 .1 0m42 0a5 6 0 1 0 .1 0"/></svg>
+  <h1>Terrier</h1>
+  <div class="rise"><i></i></div>
+  <p id="lore"></p>
+  <button id="wake" class="gold" hidden>Toucher pour jouer</button>
+</section>
+<section id="studio" aria-label="Super Essence Studio"><div class="mark"><span class="word"><img src="MOT" alt="SuperEssence."><i></i></span><img class="drop" src="POINT" alt=""><span class="wave"></span></div><b>Studio</b></section>
 <script>/*JS*/</script>
 </body></html>

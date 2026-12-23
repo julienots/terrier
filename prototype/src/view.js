@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { setAir } from './air.js'
+import { air, setAir } from './air.js'
 import { ready, progress } from './assets.js'
 import { outdoors } from './surfaces.js'
 import { makeGround, field } from './ground.js'
@@ -66,7 +66,7 @@ const grades = [
   [[0.016, 0.008, 0.0], [1.06, 1.01, 0.93], 1.08],
   [[0.012, 0.004, 0.008], [1.04, 1.0, 0.97], 1.14],
 ]
-export function makeView(canvas) {
+export async function makeView(canvas, tell = async () => {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false })
   const gl = renderer.getContext(),
     info = gl.getExtension('WEBGL_debug_renderer_info')
@@ -98,16 +98,22 @@ export function makeView(canvas) {
     s.renderOrder = 6
     return s
   }
+  await tell(0.5)
   const post = makePost(renderer, scene, camera),
     ground = makeGround(scene, low),
-    grass = makeGrass(scene),
-    trees = makeTrees(scene, low),
+    grass = makeGrass(scene)
+  await tell(0.56)
+  const trees = makeTrees(scene, low),
     water = makeWater(scene),
     fx = makeFx(scene, low)
+  await tell(0.62)
   let trauma = 0
   const shake = (v) => (trauma = min(1, trauma + v))
-  const scenery = makeScenery(scene, glow, low),
-    saga = makeSagaView(scene, fx, shake)
+  let listen = null
+  const scenery = makeScenery(scene, glow, low)
+  await tell(0.7)
+  const saga = makeSagaView(scene, fx, shake, (...a) => listen?.(...a))
+  await tell(0.76)
   saga.setFlowerMaterial(launcherMaterial())
 
   /* ---- the first clearing, kept in one group that sleeps when it is far ---- */
@@ -118,6 +124,7 @@ export function makeView(canvas) {
     screens = ['thimble', 'carrot', 'saucer'].map((name) => clearing.getObjectByName(name))
   const updateOutposts = outerGarden(clearing, glow),
     updateWildlife = wildlife(clearing, glow)
+  await tell(0.82)
   const avatars = [fox(false), fox(true)],
     rides = [mount(0xffffff), mount(0xb8a8ff)]
   avatars.forEach((a) => scene.add(a, a.userData.arc))
@@ -223,6 +230,7 @@ export function makeView(canvas) {
     }
   }
 
+  await tell(0.88)
   let clock = 0,
     lift = 0,
     flight = 0,
@@ -234,8 +242,7 @@ export function makeView(canvas) {
     dip = 0,
     hurt = 0,
     reachNow = 5.6,
-    settled = null,
-    listen = null
+    settled = null
   const eyeAt = vec(0, 0, 0),
     lead = vec(0, 0, 0),
     frustum = new T.Frustum(),
@@ -429,6 +436,7 @@ export function makeView(canvas) {
     const facing = { x: -sin(yaw), z: -cos(yaw) }
     const hour = sky.update(g, spot, clock, dt, { dir: facing, shadow: half, ...forced }),
       night = hour.night
+    Object.assign(api.weather, { rain: hour.rain, night, gust: Math.min(1, air[34] || 0) })
     sun.shadow.normalBias = 0.02 + half * 0.0008
     players(g, id, dt)
     gatherables(g, player)
@@ -507,6 +515,12 @@ export function makeView(canvas) {
     })
     avatars[id].visible = distance > 1.5
     camera.position.copy(target).addScaledVector(vector, distance)
+    const film = api.film
+    if (film) {
+      camera.position.copy(film.eye)
+      target.copy(film.look)
+      avatars[id].visible = true
+    }
     // Rise over a bump that would hide the fox.
     let raise = 0
     for (let i = 1; i <= 4; i++) {
@@ -516,7 +530,7 @@ export function makeView(canvas) {
       raise = max(raise, (floor(x, z) + 0.45 - (target.y + (camera.position.y - target.y) * t)) / t)
     }
     camera.position.y += max(0, raise)
-    const side = distance * shoulder
+    const side = film ? 0 : distance * shoulder
     look.set(target.x + cos(yaw) * side, target.y, target.z - sin(yaw) * side)
     camera.lookAt(look)
     trauma = max(0, trauma - dt * 1.5)
@@ -527,7 +541,7 @@ export function makeView(canvas) {
       camera.rotateX(0.022 * a * sin(t * 1.37 + 1))
       camera.rotateY(0.022 * a * sin(t * 0.93 + 2))
     }
-    const fov = (tall ? 62 : 48) + (zoom ? 0 : fast * 5 + flight * 5 + (player.dash > 0.45 ? 3 : 0))
+    const fov = film ? film.fov + (tall ? 16 : 0) : (tall ? 62 : 48) + (zoom ? 0 : fast * 5 + flight * 5 + (player.dash > 0.45 ? 3 : 0))
     if (abs(fov - camera.fov) > 0.02) {
       camera.fov += (fov - camera.fov) * k(6)
       camera.updateProjectionMatrix()
@@ -592,7 +606,7 @@ export function makeView(canvas) {
     L.colour.value = sat + gr * 1.1 - 0.12 * hour.rain
     L.exposure.value = 0.95 + 0.42 * night + glowwood * 0.25
     L.focus.value = focus
-    L.aperture.value = zoom ? 1.35 : max(0.12, 0.6 - combat * 0.4 - flight * 0.4 - panorama * 0.4)
+    L.aperture.value = film ? film.blur : zoom ? 1.35 : max(0.12, 0.6 - combat * 0.4 - flight * 0.4 - panorama * 0.4)
     L.bloom.value = 0.075 + 0.05 * night
     hurt = max(0, hurt - dt * 1.7)
     L.hurt.value = max(hurt * 0.75, player.hp > 0 && player.hp < 30 ? 0.22 + 0.12 * sin(clock * 5) : 0, player.down > 0 ? 0.7 : 0)
@@ -624,13 +638,17 @@ export function makeView(canvas) {
     camera,
     scene,
     wave: 0,
+    film: null,
+    weather: { rain: 0, night: 0, gust: 0.4 },
     set onSound(f) {
       listen = f
     },
     // Compile every shader while the loading screen is up.
     async prepare(g) {
       await ready()
+      await tell(0.92)
       await renderer.compileAsync(scene, camera)
+      await tell(0.97)
       render(g, 0, 0.5, 0.35, 0)
     },
     veil: (r, g, b, a) => post.look.veil.value.set(r, g, b, a),

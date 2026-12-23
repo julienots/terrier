@@ -31,10 +31,11 @@ export const options = {
   target: 'es2020',
 }
 export async function bundle() {
-  const [html, css, cover, heading, ui, code, ...licenses] = await Promise.all([
+  const [html, css, word, drop, heading, ui, code, ...licenses] = await Promise.all([
     load('src/index.html'),
     load('src/style.css'),
-    url('../conception/retour.jpg', 'image/jpeg'),
+    url('src/studio/mot.png', 'image/png'),
+    url('src/studio/point.png', 'image/png'),
     url('node_modules/@fontsource/fraunces/files/fraunces-latin-900-normal.woff2', 'font/woff2'),
     url('node_modules/@fontsource/nunito/files/nunito-latin-800-normal.woff2', 'font/woff2'),
     build({
@@ -46,9 +47,9 @@ export async function bundle() {
       load('node_modules/' + name + '/LICENSE'),
     ),
   ])
-  const style = css.replace('COVER', cover).replace('FONT_TITLE', heading).replace('FONT_UI', ui)
+  const style = css.replace('SILHOUETTE', word).replace('FONT_TITLE', heading).replace('FONT_UI', ui)
   return (
-    html.replace('/*STYLE*/', () => style).replace('/*JS*/', () => code.outputFiles[0].text) +
+    html.replace('MOT', word).replace('POINT', drop).replace('/*STYLE*/', () => style).replace('/*JS*/', () => code.outputFiles[0].text) +
     '\n<!--\n' +
     licenses.join('\n') +
     '\n-->'

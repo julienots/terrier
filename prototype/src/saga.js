@@ -42,11 +42,12 @@ export const newSaga = () => ({
   fight: null,
   thorn: null,
   dens: {},
+  seen: Array(8).fill(false),
   ended: false,
 })
 export function mergeSaga(old) {
   const s = { ...newSaga(), ...old, fight: null, thorn: null }
-  for (const k of ['camps', 'roots', 'woken', 'freed']) if (!Array.isArray(s[k])) s[k] = newSaga()[k]
+  for (const k of ['camps', 'roots', 'woken', 'freed', 'seen']) if (!Array.isArray(s[k])) s[k] = newSaga()[k]
   s.dens = { ...s.dens }
   return s
 }
@@ -474,6 +475,8 @@ export function advanceSaga(g, players, dt) {
     p.calm = (p.calm || 0) + dt
     if (p.hp > 0 && p.calm > 5) p.hp = min(max(p.hp, stamina(g)), p.hp + dt * (s.freed[7] ? 5.5 : 2.6))
     if (!outside(p)) continue
+    const under = landAt(p.x, p.z)
+    if (under) s.seen[under.id] = true
     for (const d of dew)
       if (Math.abs(d.x - p.x) < 1.7 && Math.abs(d.z - p.z) < 1.7 && Math.abs(p.y + 0.9 - d.y) < 1.9 && !s.dew.includes(d.id)) {
         s.dew.push(d.id)

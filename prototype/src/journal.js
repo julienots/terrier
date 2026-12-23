@@ -5,16 +5,90 @@ import {
   sites,
   outposts,
   regions,
-  worldRadius,
   valves,
   springs,
   packet,
   dock,
   nearest,
   isNight,
+  dist,
+  dew,
 } from './world.js'
+import { lands, cistern } from './lands.js'
+import { camps, liberated, stamina, rootsLeft } from './saga.js'
+import { chart, span } from './chart.js'
 import { protectedByShell } from './guardian.js'
 
+const hue = (c) => '#' + c.toString(16).padStart(6, '0')
+const tabs = (now, list) =>
+  '<div class="tabs">' + list.map(([cmd, name]) => `<button data-cmd="${cmd}" class="${cmd === now ? 'on' : ''}">${name}</button>`).join('') + '</div>'
+export const books = (now) => tabs(now, [['journal', 'La souche'], ['lands', 'Les huit terres']])
+/* The long quest: every land with its state, what to do next and what it gives. */
+export function landbook(g, id, button) {
+  const s = g.saga,
+    free = liberated(g)
+  const cards = lands
+    .map((l) => {
+      const left = rootsLeft(g, l.id)
+      const text = s.freed[l.id]
+        ? `<b>${l.name}</b><small>${l.gift}. ${l.perk}</small>`
+        : s.camps[l.id]
+          ? `<b>${l.name}</b><small>${left ? 'Racines tranchées · ' + (3 - left) + '/3' : 'Le Cœur est à nu. Va le défier.'}</small>`
+          : `<b>${l.name}</b><small>${s.seen?.[l.id] ? 'Allume son fanal pour ouvrir le voyage.' : 'Terre inconnue. Suis la route.'}</small>`
+      return `<button class="land ${s.freed[l.id] ? 'free' : ''}" style="--hue:${hue(l.color)}" data-cmd="land${l.id}"><span>${s.freed[l.id] ? '✓' : icon(s.camps[l.id] ? (left ? 'thorn' : 'heart') : 'road')}</span><div>${text}</div></button>`
+    })
+    .join('')
+  const end = s.ended
+    ? '<b>La Citerne</b><small>L’eau est claire. Tes coups font moitié plus de dégâts.</small>'
+    : `<b>La Citerne</b><small>${free < 8 ? 'Scellée. Encore ' + (8 - free) + (8 - free > 1 ? ' terres' : ' terre') + ' à libérer.' : 'Le sceau a cédé. La Ronce mère t’attend.'}</small>`
+  return `<div class="tally"><span>${icon('thorn')}${free}/8 terres</span><span>${icon('drop2')}${s.dew.length}/${dew.length} rosées</span><span>${icon('heart')}${stamina(g)} PV</span></div>
+  <div class="lands">${cards}<button class="land ${s.ended ? 'free' : ''}" style="--hue:#bfe3ea" data-cmd="land8"><span>${s.ended ? '✓' : icon('drop2')}</span><div>${end}</div></button></div>
+  <p class="hint">Huit gouttes de rosée donnent 5 points de vie de plus. Touche une terre pour la suivre.</p>${button('mapbig', 'Voir la carte', true)}`
+}
+/* The estate, painted from the real ground. Lit camps open the way to each other. */
+export function estate(g, id, here) {
+  const s = g.saga,
+    p = g.players[id],
+    R = span
+  const names = lands
+    .map((l) => {
+      const known = s.seen?.[l.id] || s.camps[l.id]
+      return `<text x="${l.x}" y="${l.z - 2}" text-anchor="middle" font-size="30" fill="${s.freed[l.id] ? '#fffbe2' : '#ffe9b8'}" stroke="#33240f" stroke-width="7" paint-order="stroke" opacity="${known ? 1 : 0.62}" pointer-events="none">${known ? l.label : '?'}</text>`
+    })
+    .join('')
+  const hearts = lands
+    .map((l) => {
+      if (s.freed[l.id]) return `<circle cx="${l.heart.x}" cy="${l.heart.z}" r="13" fill="#ffd35f" stroke="#5a3a12" stroke-width="4" pointer-events="none"/>`
+      if (!s.camps[l.id]) return ''
+      const roots = l.roots.filter((_, i) => s.roots[l.id][i] > 0)
+      return (
+        `<path d="M${l.heart.x} ${l.heart.z - 17}q17 17 0 34q-17-17 0-34" fill="${roots.length ? '#4d2331' : '#e2502c'}" stroke="#ffe2b0" stroke-width="4" pointer-events="none"/>` +
+        roots.map((r) => `<circle cx="${r.x}" cy="${r.z}" r="9" fill="#8c2f38" stroke="#ffe2b0" stroke-width="4" pointer-events="none"/>`).join('')
+      )
+    })
+    .join('')
+  const fires = camps
+    .map(
+      (c) => `<g data-camp="${c.id}" transform="translate(${c.x},${c.z})" style="cursor:pointer"><circle r="38" fill="transparent"/>
+      ${here && s.camps[c.id] ? '<circle r="26" fill="#ffcf6e55"/>' : ''}<circle r="17" fill="${s.camps[c.id] ? '#ffcf63' : '#3d2a1b'}" stroke="#fff1bc" stroke-width="4"/><path d="M0-11Q13 2 3 11Q-10 10 -8 0Q-3 3 0-11" fill="${s.camps[c.id] ? '#b65017' : '#a98a5c'}"/></g>`,
+    )
+    .join('')
+  const drops = s.freed[5] || s.ended ? dew.filter((d) => !s.dew.includes(d.id)).map((d) => `<circle cx="${d.x}" cy="${d.z}" r="6" fill="#d8f6ff" stroke="#2c6577" stroke-width="3"/>`).join('') : ''
+  const foxes = g.players
+    .slice(0, g.duo ? 2 : 1)
+    .map((q, i) => `<g transform="translate(${q.x},${q.z}) rotate(${180 - (q.angle * 180) / Math.PI})" pointer-events="none"><path d="M0-24L16 18Q0 8 -16 18Z" fill="${i === id ? '#ff7a2c' : '#84cfe8'}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></g>`)
+    .join('')
+  const seal = `<g data-camp="cistern" transform="translate(${cistern.x},${cistern.z})" style="cursor:pointer"><circle r="27" fill="${s.ended ? '#7cc8d8' : '#1c1420'}" stroke="${s.ended ? '#fff1bc' : '#c5654a'}" stroke-width="5"/>${s.ended ? '' : '<path d="M-15-9L15 9M-15 9L15-9" stroke="#c5654a" stroke-width="5"/>'}</g>`
+  const land = nearest(p, lands)
+  const where = Math.hypot(p.x, p.z) < 104 ? 'Le jardin de la souche' : dist(p, cistern) < 60 ? 'La Citerne' : land.name
+  return `${tabs('mapbig', [['mapbig', 'Le domaine'], ['atlas', 'La souche']])}
+  <svg id="atlas" class="estate" viewBox="${-R} ${-R} ${R * 2} ${R * 2}" xmlns="http://www.w3.org/2000/svg">
+  ${chart() ? `<image href="${chart()}" x="${-R}" y="${-R}" width="${R * 2}" height="${R * 2}"/>` : `<circle r="${R - 26}" fill="#8d9a5e"/>`}
+  <g data-camp="home" transform="translate(-3,0)" style="cursor:pointer"><circle r="26" fill="#80422b" stroke="#fff1bc" stroke-width="4"/><path d="M-13 1L0-12L13 1M-8 0V12H8V0" fill="none" stroke="#fff3ba" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  ${seal}${hearts}${names}${fires}${drops}${foxes}</svg>
+  <p><b>${where}</b> · ${s.camps.filter(Boolean).length}/9 fanaux · ${s.dew.length}/${dew.length} rosées</p>
+  <p class="hint">${here ? 'Touche un fanal allumé ou la souche pour voyager.' : 'Touche un lieu pour le suivre. On voyage d’un fanal allumé à l’autre.'}</p>`
+}
 export function journal(g, id, button) {
   const next = quest(g, g.players[id])
   const heart = g.built.heart
@@ -109,6 +183,7 @@ export function journal(g, id, button) {
   if (heart) tasks.splice(0, g.boat.cleared ? 11 : g.built.garden ? 8 : 4)
   const current = tasks.findIndex((t) => !t[3])
   return (
+    books('journal') +
     `<div class="logbook"><div class="paper">
    <p>${g.built.garden ? (g.boat.cleared ? 'Au-delà des grands arbres, quatre feux balisent le chemin de la souche.' : 'Le miroir de la soucoupe dérive sur un bouchon. Ramène-le pour réveiller la mare.') : heart ? (g.plot.cleared ? '« Ne laisse pas sécher les mèches. » La note du potager résonne à nouveau.' : 'La Fileuse a tendu sa toile sur le Potager penché. Suis le ruban rouge pour libérer le potager.') : 'Le bourdon du dé a perdu sa voix. Remets l’eau en circulation pour entendre à nouveau sa cloche.'}</p>
    <ol>${tasks.map(([pic, title, info, done], i) => `<li class="${done ? 'done' : i === current ? 'active' : ''}"><span>${done ? '✓' : icon(pic)}</span><div><b>${title}</b><small>${info}</small></div></li>`).join('')}</ol>
@@ -256,7 +331,7 @@ export function atlas(g, id, closeUp = false) {
         `<circle cx="${player.x}" cy="${player.z}" r="2" fill="${i === id ? '#ed6d2c' : '#84cfe8'}" stroke="white" stroke-width=".7" pointer-events="none"/>`,
     )
     .join('')
-  const edge = closeUp ? 54 : worldRadius + 6
+  const edge = closeUp ? 54 : 101
   const beacons = outposts
     .map(
       (s) => `<g data-outpost="${s.id}" transform="translate(${s.x},${s.z})" style="cursor:pointer">
@@ -265,7 +340,7 @@ export function atlas(g, id, closeUp = false) {
   <text y="${s.id === 0 ? -10 : 14}" text-anchor="middle" fill="white" font-size="6.8" stroke="#243323" stroke-width="1" paint-order="stroke">${s.label}</text></g>`,
     )
     .join('')
-  return `<div class="atlas-tools"><button data-cmd="zoommap">${closeUp ? 'Tout le jardin' : 'Zoom centre'}</button><span>Feux · ${g.lights.filter(Boolean).length}/4</span></div>
+  return `${tabs('atlas', [['mapbig', 'Le domaine'], ['atlas', 'La souche']])}<div class="atlas-tools"><button data-cmd="zoommap">${closeUp ? 'Tout le jardin' : 'Zoom centre'}</button><span>Feux · ${g.lights.filter(Boolean).length}/4</span></div>
   <svg id="atlas" viewBox="${-edge} ${-edge} ${edge * 2} ${edge * 2}"  xmlns="http://www.w3.org/2000/svg">
   <circle r="95" fill="#426d4e"/><circle r="90" fill="#708e51"/><path d="M0 -76V76M-76 0H76" stroke="#e9c881" stroke-dasharray="3 2" stroke-width="2"/><circle r="54" stroke="#dadd85" stroke-dasharray="2 2" fill="#9ea45d" stroke-width=".6"/><ellipse cx="26" cy="17" rx="11" ry="9" fill="#4a8f89" stroke="#b1d0a6"/>
   <g stroke="#ebcc86" stroke-width="2" fill="none">${sites.map((s) => '<path d="M-3 0 Q ' + s.x * 0.7 + ' ' + s.z * 0.7 + ' ' + s.x + ' ' + s.z + '"/>').join('')}</g>

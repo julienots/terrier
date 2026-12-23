@@ -90,6 +90,7 @@ function validSaga(s) {
     !!s &&
     flags(s.camps, 9) &&
     flags(s.freed, 8) &&
+    flags(s.seen, 8) &&
     Array.isArray(s.roots) &&
     s.roots.length === 8 &&
     s.roots.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite)) &&

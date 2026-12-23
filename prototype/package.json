@@ -1,11 +1,11 @@
 {
   "name": "terrier",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test game.test.js saga.test.js",
+    "test": "node test.js",
     "build": "node build.js"
   },
   "dependencies": {

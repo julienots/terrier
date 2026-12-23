@@ -1,7 +1,13 @@
 import { interpolateDuo, openChannel } from './duo.js'
-import { journal, bellText, lanternText, basinText, tip, atlas } from './journal.js'
+import { journal, bellText, lanternText, basinText, tip, atlas, estate, landbook, books } from './journal.js'
 import { makeView } from './view.js'
 import { icon } from './icons.js'
+import { Vector3 } from 'three'
+import { makeAudio } from './audio.js'
+import { drawChart } from './chart.js'
+import { boot, tell, credits, prologue, epilogue } from './story.js'
+import { lands, cistern, landAt, riverGap, pondShape } from './lands.js'
+import { camps, invite, goal, outside, stamina, canRide } from './saga.js'
 import { createGame, tick, idle, act, joinPartner, unplug, notify, restoreGame } from './game.js'
 import {
   sites,
@@ -22,11 +28,9 @@ import {
   nearest,
   clamp,
   dist,
-  interaction,
   isNear,
   isNight,
   stock,
-  objective,
   plans,
   canBuild,
 } from './world.js'
@@ -42,7 +46,7 @@ const button = (id, text, gold = false) =>
 const android = location.href === 'file:///android_asset/Terrier.html' && !!window.TerrierAndroid
 if (android) {
   show('#full', false)
-  label('#version', 'v0.6 · Android')
+  label('#version', 'v1.0 · Android')
   $('#join').innerHTML = icon('duo') + 'Duo Wi-Fi'
 }
 const online = android || /^https?:$/.test(location.protocol)
@@ -67,7 +71,6 @@ let channel,
   lastSave = 0,
   blockedSave = false
 let sound = true,
-  audio,
   lastPhase = -1,
   guide = null,
   tracking = false,
@@ -87,48 +90,56 @@ function save() {
       blockedSave = true
     }
 }
-function playTone(hz, length = 0.29, volume = 0.095) {
-  if (!audio || !sound || !hz) return
-  const wave = audio.createOscillator(),
-    gain = audio.createGain(),
-    now = audio.currentTime
-  wave.type = 'sine'
-  wave.frequency.value = hz
-  gain.gain.setValueAtTime(0.0001, now)
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.017)
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + length)
-  wave.connect(gain)
-  gain.connect(audio.destination)
-  wave.start()
-  wave.stop(now + length + 0.02)
-}
-function enableAudio() {
-  if (!window.AudioContext) return
-  audio ??= new AudioContext()
-  if (audio.state === 'suspended') audio.resume()
-}
-// The home melody gains one more note at each discovered landmark.
-let nextMusic = 0,
-  beat = 0
-function score(now) {
-  if (!audio || !sound || now < nextMusic) return
-  const night = isNight(game)
-  const notes = [294, ...game.notes.map((n) => sites[n].tone), 440]
-  const pitch = notes[beat % notes.length]
-  const tune = night ? [147, 165, 196, 156] : [147, 196, 220, 165]
-  const bell = dist(game.players[id], outposts[3])
-  if (bell < 18) playTone([1174, 880, 1318, 1568, 988, 1174, 1760][beat % 7], 2.65, (18 - bell) * 0.0017)
-  if (beat % 4 === 0) playTone(tune[(beat / 4) % 4], night ? 0.6 : 2.8, 0.038)
-  if (night || beat % 4 !== 3) {
-    playTone(pitch, night ? 0.31 : 1.55, night ? 0.036 : 0.026)
-    playTone(pitch * 2, 0.52, 0.008)
-  }
-  beat = (beat + 1) % 16
-  nextMusic = now + (night ? 450 : 1250)
+const audio = makeAudio()
+try {
+  sound = localStorage.getItem('terrier.sound') !== '0'
+} catch {}
+audio.muted = !sound
+const playTone = (hz, length = 1, volume = 0.17) => audio.note(hz, length, volume)
+const enableAudio = () => audio.unlock()
+// What the ears should know about the place, gathered once per frame.
+const ear = { near: 0 }
+function listen(dt) {
+  const p = game.players[id],
+    v = view.weather,
+    far = outside(p),
+    f = game.saga.fight,
+    land = far ? landAt(p.x, p.z) : null
+  const gap = far ? Math.min(riverGap(p.x, p.z) - 8, (pondShape(p.x, p.z) - 1) * 70) : Math.hypot((p.x - 26) * 0.85, p.z - 17) - 8
+  const fire = nearest(p, camps),
+    hearth = nearest(p, outposts)
+  const heat = Math.max(game.saga.camps[fire.id] ? 1 - dist(p, fire) / 14 : 0, game.lights[hearth.id] ? 1 - dist(p, hearth) / 14 : 0, 0)
+  const heart = land && !game.saga.freed[land.id] ? clamp(1 - dist(p, land.heart) / 46, 0, 1) : !game.saga.ended ? clamp(1 - dist(p, cistern) / 60, 0, 1) : 0
+  audio.update(
+    {
+      x: p.x,
+      z: p.z,
+      yaw,
+      gust: v.gust,
+      rain: v.rain,
+      night: v.night,
+      glide: p.glide ? 1 : 0,
+      fast: p.speed > 8 ? 1 : 0,
+      water: clamp(1 - gap / 26, 0, 1),
+      fire: heat,
+      heart: f ? 1 : heart * 0.8,
+      ink: f ? 1 : heart,
+      land: land ? land.id : -1,
+      fight: f?.kind === 'mother' ? 2 : f || game.boss || (isNight(game) && !far && game.enemies.length > 2) ? 1 : 0,
+      threat: game.enemies.some((e) => dist(e, p) < 20) ? 1 : 0,
+      notes: game.notes.length,
+      paused: !!dialog,
+    },
+    dt,
+  )
 }
 function soundToggle() {
   sound = !sound
+  audio.muted = !sound
   enableAudio()
+  try {
+    localStorage.setItem('terrier.sound', sound ? '1' : '0')
+  } catch {}
   $('.audio').innerHTML = icon(sound ? 'sound' : 'mute')
   if (dialog === 'pause') pauseMenu()
   playTone(523)
@@ -162,30 +173,35 @@ function menu() {
   playing = false
   id = 0
   close()
+  view.film = null
+  scene = saved() || createGame()
+  if (isNight(scene)) scene.time = 640
+  scene.boss = null
+  scene.enemies = []
+  Object.assign(scene.players[0], { x: 1.6, z: 6.2, angle: 0.75, y: 0, speed: 0, ride: false, glide: false, hp: 100, down: 0 })
+  Object.assign(scene.saga, { fight: null, thorn: null })
+  scene.duo = false
   show('#title', true)
   show('#hud', false)
   $('#play').innerHTML = icon('play') + (saved() ? 'Continuer' : 'Jouer')
 }
+// Behind the title, the camera drifts around the stump.
+let scene
+const vista = { eye: new Vector3(), look: new Vector3(), fov: 40, blur: 0.9 }
+function titleFrame(dt, now) {
+  const a = 0.62 + 0.24 * Math.sin(now * 0.00011)
+  vista.eye.set(1.6 + 6.4 * Math.sin(a), 2.5 + 0.25 * Math.sin(now * 0.00017), 6.2 + 6.4 * Math.cos(a))
+  vista.look.set(0.6, 2.05, 4.9)
+  view.film = vista
+  scene.time = (scene.time + dt * 0.5) % 640
+  view.render(scene, 0, 0.7, 0.2, dt)
+  const v = view.weather
+  audio.update({ x: 0, z: 0, yaw: 0, gust: v.gust, rain: v.rain, night: v.night, land: -1, water: 0.1, notes: 7, paused: !!dialog }, dt)
+}
 async function start(fresh = false, joinCode = '') {
   enableAudio()
   close()
-  show('#loading', true)
-  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-  try {
-    view ??= makeView($('#world'))
-  } catch (err) {
-    console.error(err)
-    show('#loading', false)
-    panel(
-      'error',
-      'Affichage 3D',
-      android
-        ? '<p>Le jeu nécessite WebGL 2. Vérifie que le composant Android System WebView et Chrome sont à jour.</p>'
-        : '<p>Le jeu nécessite WebGL 2. Essaie un navigateur récent avec l’accélération graphique activée.</p>',
-    )
-    return
-  }
-  show('#loading', false)
+  view.film = null
   previousFrame = null
   yaw = 0
   pitch = 0.18
@@ -199,15 +215,41 @@ async function start(fresh = false, joinCode = '') {
     connect(joinCode)
     return
   }
-  game = fresh ? createGame() : saved() || createGame()
+  const kept = !fresh && saved()
+  game = kept || createGame()
   id = 0
   enter()
+  if (!kept) await story(prologue)
+}
+// A story takes the screen, the world keeps breathing behind it.
+let telling = false
+async function story(shots) {
+  telling = true
+  resetInput()
+  show('#hud', false)
+  await tell(shots, view, game, audio)
+  telling = false
+  view.film = null
+  show('#hud', playing && !photo)
+  helpEnd = performance.now() + 9000
+  lastFrame = performance.now()
+}
+async function finale() {
+  await story(epilogue)
+  telling = true
+  show('#hud', false)
+  await credits(game, view)
+  telling = false
+  view.film = null
+  show('#hud', playing)
+  save()
 }
 function enter() {
   connecting = false
   close()
   playing = true
   tracking = game.valves.some(Boolean)
+  was = { land: null, freed: game.saga.freed.join(), ended: game.saga.ended, out: outside(game.players[id]), mark: '' }
   if (game.boss) focusOn(quest(game, game.players[id])[1])
   $('#face').style.color = id ? '#abbbc5' : '#f18a35'
   label('#name', id ? 'Brume' : 'Sureau')
@@ -224,9 +266,9 @@ let photo = null
 const settings = ['Léger', 'Équilibré', 'Cinéma']
 function graphics() {
   const hints = [
-    'Résolution réduite, sans flou ni ombres dynamiques.',
-    'Ombres du feuillage, rayons de lumière et flou d’arrière-plan.',
-    'Définition et précision des effets accrues sur les écrans compatibles.',
+    'Image allégée et herbe moins dense. Pour les téléphones modestes.',
+    'Rayons de lumière, reflets et pelage fournis. Conseillé.',
+    'Herbe au loin, ombres fines et profondeur de champ. Pour les appareils puissants.',
   ]
   panel(
     'graphics',
@@ -318,6 +360,8 @@ function pauseMenu() {
       button('photo', 'Mode photo') +
       button('graphics', 'Qualité · ' + settings[view.quality]) +
       button('help', 'Commandes') +
+      button('assist', 'Caméra suiveuse · ' + (assist ? 'oui' : 'non')) +
+      (game.saga.ended ? button('credits', 'Générique') : '') +
       button('audio', sound ? 'Couper le son' : 'Activer le son') +
       (android ? '' : button('screen', 'Plein écran')) +
       (!id && !game.duo ? button('reset', 'Nouvelle partie') : '') +
@@ -331,7 +375,7 @@ function controls() {
     `<p>Déplace-toi avec le joystick ou les touches ZQSD, WASD ou les flèches. Pousse le joystick jusqu’au bord ou maintiens R en avançant pour sprinter. Fais glisser le décor pour tourner la caméra.</p>
  <p><b>E</b> pour utiliser le bouton doré, <b>Espace</b> pour sauter, <b>F</b> pour frapper ou tirer une graine à distance et <b>Maj</b> pour esquiver.</p>
  <p><b>C</b> active le mode photo. Glisse pour tourner autour de ton renard et touche Photo pour enregistrer l’image.</p>
- <p><b>J</b> ouvre le carnet de quête et <b>M</b> la carte. Touche l’objectif pour réorienter la vue. Approche de la porte turquoise pour construire et faire tomber la nuit. Trouve les sept notes pour doubler tes dégâts au contact.</p>` +
+ <p><b>V</b> appelle le scarabée une fois la Prairie libérée. <b>J</b> ouvre le carnet et <b>M</b> la carte. Touche l’objectif pour réorienter la vue. Approche de la porte turquoise pour construire et faire tomber la nuit. Trouve les sept notes pour doubler tes dégâts au contact.</p>` +
       button('back', 'Compris', true),
   )
 }
@@ -410,6 +454,41 @@ function journalMenu() {
   )
 }
 let mapZoom = false
+const atCamp = () => {
+  const p = game.players[id],
+    s = game.saga
+  if (s.fight || game.boss) return false
+  return [...camps.filter((c) => s.camps[c.id]), door].some((c) => isNear(p, c, 4))
+}
+function worldMenu() {
+  panel('map', 'Le domaine', estate(game, id, atCamp()) + button('guide', 'Objectif', true) + button('lands', 'Les huit terres'), true)
+  $('#atlas').onclick = (e) => {
+    const key = e.target.closest('[data-camp]')?.dataset.camp
+    if (!key) return
+    if (key === 'cistern') guide = cistern
+    else if (atCamp() && (key === 'home' || game.saga.camps[+key])) return voyage(key === 'home' ? -1 : +key)
+    else guide = key === 'home' ? door : camps[+key]
+    close()
+    focusOn(guide)
+  }
+}
+// The picture closes on the flame, then opens on the other one.
+function voyage(k) {
+  close()
+  resetInput()
+  audio.call('kindle', {})
+  document.body.classList.add('veiled')
+  setTimeout(() => {
+    guide = null
+    command('travel:' + k)
+    yaw = k < 0 ? 0 : Math.atan2(camps[k].x, camps[k].z)
+    pitch = 0.16
+    setTimeout(() => document.body.classList.remove('veiled'), 260)
+  }, 380)
+}
+function landsMenu() {
+  panel('lands', 'La Ronce', books('lands') + landbook(game, id, button), true)
+}
 function mapMenu() {
   panel(
     'map',
@@ -572,7 +651,7 @@ function connect(joinCode) {
         notify(game, 'Brume est partie')
         if (dialog === 'party') partyMenu()
       }
-      if (m.type === 'state' && joinCode && m.game?.version === 5) {
+      if (m.type === 'state' && joinCode && m.game?.version === 6) {
         if (guide && guide === game?.boat) guide = m.game.boat
         const now = performance.now()
         previousFrame = connecting || now - receivedAt > 170 ? null : game
@@ -620,8 +699,6 @@ function command(what) {
   }
   if (!id) act(game, id, what)
   else send({ type: 'action', what })
-  if (what === 'attack') playTone(149, 0.125, 0.043)
-  if (what === 'use') playTone(375, 0.19, 0.04)
   if ((what === 'summon' || what === 'weave') && game.boss) {
     playTone(392, 2, 0.083)
     playTone(784, 2.1, 0.035)
@@ -629,8 +706,12 @@ function command(what) {
   }
 }
 function use() {
-  const choice = interaction(game, id)
+  const choice = invite(game, id)
   if (choice[0] === 'base') baseMenu()
+  else if (choice[0] === 'camp') {
+    command('use')
+    worldMenu()
+  }
   else if (choice[0] === 'basin') panel('basin', 'Le miroir de la mare', basinText(game, id, button))
   else if (choice[0] === 'lantern')
     panel('lantern', 'Le fanal du potager', lanternText(game, id, button))
@@ -640,6 +721,11 @@ function use() {
       guide = null
       tracking = true
     }
+    if (choice[0] === 'kindle') {
+      guide = null
+      audio.call('kindle', {})
+    }
+    if (choice[0] === 'gather') audio.call('gather')
     if (choice[0] === 'light' || choice[0] === 'returnHome') guide = null
     command('use')
     if (['handle', 'boat', 'mirror', 'land'].includes(choice[0])) {
@@ -663,9 +749,18 @@ async function fullscreen() {
     )
   }
 }
+async function finaleOnly() {
+  telling = true
+  show('#hud', false)
+  await credits(game, view)
+  telling = false
+  view.film = null
+  show('#hud', playing)
+}
 $('#content').onclick = (e) => {
   const cmd = e.target.closest('button')?.dataset.cmd
   if (!cmd) return
+  audio.call('ui')
   if (cmd === 'photo') enterPhoto()
   if (cmd === 'graphics') graphics()
   if (cmd === 'pause') pauseMenu()
@@ -706,6 +801,27 @@ $('#content').onclick = (e) => {
   }
   if (cmd === 'help') controls()
   if (cmd === 'journal') journalMenu()
+  if (cmd === 'lands') landsMenu()
+  if (cmd === 'mapbig') worldMenu()
+  if (cmd === 'assist') {
+    assist = !assist
+    try {
+      localStorage.setItem('terrier.assist', assist ? '1' : '0')
+    } catch {}
+    pauseMenu()
+  }
+  if (cmd === 'credits') {
+    close()
+    finaleOnly()
+  }
+  if (/^land[0-8]$/.test(cmd)) {
+    const k = +cmd.slice(-1),
+      s = game.saga
+    guide = k === 8 ? (s.camps[8] ? cistern : camps[8]) : s.camps[k] ? (s.freed[k] ? lands[k].camp : null) : lands[k].camp
+    if (!guide) guide = nearest(game.players[id], lands[k].roots, (r) => s.roots[k][r.id] > 0) || lands[k].heart
+    close()
+    focusOn(guide)
+  }
   if (cmd === 'zoommap') {
     mapZoom = !mapZoom
     mapMenu()
@@ -749,7 +865,7 @@ $('#content').onclick = (e) => {
     panel(
       'reset',
       'Nouveau jardin',
-      '<p>La sauvegarde locale sera remplacée, y compris les constructions et les sept notes.</p>' +
+      '<p>La sauvegarde locale sera remplacée, y compris les constructions, les sept notes et les terres libérées.</p>' +
         button('back', 'Annuler', true) +
         button('confirm', 'Recommencer'),
     )
@@ -799,9 +915,9 @@ $('#shade').onclick = (e) => {
   if (e.target === $('#shade')) close()
 }
 $('#pause').onclick = pauseMenu
-$('#map').onclick = mapMenu
-$('#journal').onclick = journalMenu
-$('#place').onclick = mapMenu
+$('#map').onclick = () => openMap()
+$('#journal').onclick = () => openBook()
+$('#place').onclick = () => openMap()
 $('#party').onclick = partyMenu
 $('#mate').onclick = () => {
   if (game.duo) focusOn(game.players[1 - id])
@@ -809,6 +925,8 @@ $('#mate').onclick = () => {
 $('#full').onclick = fullscreen
 $('.audio').onclick = soundToggle
 $('#goal').onclick = () => focusOn(destination()[1])
+const openMap = () => (outside(game.players[id]) || game.built.heart ? worldMenu() : mapMenu())
+const openBook = () => (outside(game.players[id]) || game.lights.every(Boolean) ? landsMenu() : journalMenu())
 function focusOn(obj) {
   const p = game.players[id]
   yaw = Math.atan2(p.x - obj.x, p.z - obj.z)
@@ -833,7 +951,12 @@ function resetInput() {
   $('#joystick div').style.transform = ''
 }
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || !playing || e.metaKey || e.ctrlKey || e.altKey) return
+  if (telling && (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space')) {
+    const b = document.querySelector('#credits:not([hidden]) button, #film:not([hidden]) button')
+    b?.click()
+    return
+  }
+  if (e.repeat || !playing || telling || e.metaKey || e.ctrlKey || e.altKey) return
   if (photo) {
     if (e.code === 'Escape' || e.code === 'KeyC') leavePhoto()
     return
@@ -843,7 +966,7 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (dialog) {
-    if ((e.code === 'KeyM' && dialog === 'map') || (e.code === 'KeyJ' && dialog === 'journal')) close()
+    if ((e.code === 'KeyM' && dialog === 'map') || (e.code === 'KeyJ' && (dialog === 'journal' || dialog === 'lands'))) close()
     return
   }
   keys.add(e.code)
@@ -854,8 +977,9 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') command('dodge')
   if (e.code === 'KeyC') enterPhoto()
-  if (e.code === 'KeyM') mapMenu()
-  if (e.code === 'KeyJ') journalMenu()
+  if (e.code === 'KeyM') openMap()
+  if (e.code === 'KeyJ') openBook()
+  if (e.code === 'KeyV') command('ride')
   if (e.code === 'KeyP') command('ping')
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
@@ -925,8 +1049,27 @@ $('#attack').onlostpointercapture = () => {
 }
 $('#use').onclick = use
 $('#dodge').onclick = () => command('dodge')
+$('#leap').onclick = () => command('jump')
+$('#ride').onclick = () => command('ride')
+// On a phone one thumb is enough: the camera slides behind the run by itself.
+let assist = true,
+  handled = 0
+try {
+  assist = localStorage.getItem('terrier.assist') !== '0'
+} catch {}
+function follow(move, dt, now) {
+  if (drag) handled = now
+  const p = game.players[id]
+  if (!assist || now - handled < 900 || p.speed < 2 || game.boss || (!move.dx && !move.dz)) return
+  const f = game.saga.fight
+  const want = f ? Math.atan2(p.x - f.x, p.z - f.z) : p.angle + Math.PI
+  const gap = Math.atan2(Math.sin(want - yaw), Math.cos(want - yaw))
+  // Running straight at the lens is left alone, otherwise the picture would spin.
+  const k = f ? 1.5 : Math.abs(gap) > 2.5 ? 0 : 0.85 * Math.min(1, p.speed / 8)
+  yaw += gap * Math.min(1, dt * k)
+}
 function input() {
-  if (dialog || photo) return idle
+  if (dialog || photo || telling) return idle
   const press = (...list) => Number(list.some((k) => keys.has(k)))
   const x = joy[0] + press('KeyD', 'ArrowRight') - press('KeyQ', 'KeyA', 'ArrowLeft')
   const z = joy[1] + press('KeyS', 'ArrowDown') - press('KeyZ', 'KeyW', 'ArrowUp')
@@ -940,14 +1083,71 @@ function input() {
 function destination() {
   const p = game.players[id]
   if (guide && isNear(p, guide, springs.includes(guide) ? 1.5 : 1.8)) guide = null
-  if (isNight(game)) return objective(game, p)
   if (game.boat.crew.includes(id)) {
     if (!game.boat.mirror || (game.built.garden && !game.boat.cleared)) return crossing(game, p)
     return ['Ponton', dock]
   }
   if (game.ping && game.duo && game.ping.id !== id) return ['Signal du duo', game.ping]
   if (guide) return [guide === game.boat ? 'Radeau' : guide.name || 'La souche', guide]
-  return tracking ? quest(game, p) : objective(game, p)
+  const next = goal(game, p)
+  return tracking && !outside(p) && !isNight(game) && !game.saga.fight && quest(game, p)[1] !== door ? quest(game, p) : next
+}
+let was = {}
+function banner(small, big, hue) {
+  const b = $('#banner')
+  b.classList.remove('on')
+  b.style.setProperty('--hue', hue)
+  label('#banner small', small)
+  label('#banner b', big)
+  void b.offsetWidth
+  b.classList.add('on')
+  audio.call('banner')
+}
+const paint = (c) => '#' + c.toString(16).padStart(6, '0')
+let quietUntil = 0
+function chapters(now, p) {
+  const s = game.saga
+  if (s.ended && !was.ended) {
+    was.ended = true
+    save()
+    // Let the wave cross the garden before the last words.
+    setTimeout(() => playing && finale(), 5200)
+    quietUntil = now + 9000
+  }
+  const freed = s.freed.join()
+  if (freed !== was.freed) {
+    const old = was.freed.split(','),
+      k = s.freed.findIndex((v, i) => v && old[i] !== 'true')
+    was.freed = freed
+    if (k >= 0) {
+      quietUntil = now + 9000
+      setTimeout(() => playing && banner('Terre libérée', lands[k].name, '#ffe48a'), 1500)
+      setTimeout(() => playing && toast(lands[k].gift + '. ' + lands[k].perk, 5200), 5400)
+    }
+    save()
+  }
+  const land = outside(p) ? landAt(p.x, p.z) : null,
+    out = outside(p)
+  if (now < quietUntil || s.fight) return
+  if (land && land !== was.land) {
+    was.land = land
+    quietUntil = now + 6000
+    banner(s.freed[land.id] ? 'Terre libre' : 'Terre de ronces', land.name, paint(land.color))
+  } else if (!out && was.out) {
+    was.land = null
+    quietUntil = now + 6000
+    banner('Chez toi', 'Le jardin de la souche', '#b9e07c')
+  }
+  was.out = out
+}
+// One short order at a time, chosen from the blow that lands next.
+function omen(f, p) {
+  if (f.sealed) return 'Ouvre les vannes · ' + f.sluice.filter(Boolean).length + '/3'
+  if (f.open > 0) return 'Frappe ! · ' + Math.ceil(f.open) + ' s'
+  let best = null
+  for (const h of f.hz) if (h.t < 0.4 && (!best || h.t < best.t)) best = h
+  if (!best) return dist(p, f) > 9 ? 'Rapproche-toi' : 'Prépare-toi'
+  return { ring: 'Saute l’onde !', spot: 'Sors des cercles !', line: 'Décale-toi !', arm: 'Saute le bras !' }[best.k]
 }
 let keyBefore = '',
   inHunt = false
@@ -966,11 +1166,20 @@ function hud(now) {
   if (game.duo) {
     const partner = game.players[1 - id]
     label('#mate b', (id ? 'Sureau' : 'Brume') + ' · ' + Math.ceil(dist(p, partner)) + ' H')
-    $('#mate i').style.width = partner.hp + '%'
+    $('#mate i').style.width = (100 * partner.hp) / stamina(game) + '%'
     $('#mate span').style.transform =
       'rotate(' + (Math.atan2(partner.x - p.x, p.z - partner.z) + yaw) + 'rad)'
   }
-  show('#guardian', inHunt)
+  const f = game.saga.fight
+  show('#guardian', inHunt || !!f)
+  $('#hud').classList.toggle('hunt', inHunt || !!f)
+  if (f && !game.boss) {
+    label('#guardian b', f.name)
+    label('#guardian span', f.sealed ? 'Scellée' : Math.ceil(f.hp) + ' / ' + f.max)
+    label('#guardian small', omen(f, p))
+    $('#guardian i').style.width = (100 * f.hp) / f.max + '%'
+    $('#guardian').dataset.state = f.open > 0 ? 'stunned' : f.hz.some((h) => h.t < 0 && h.t > -0.9) ? 'windup' : ''
+  }
   if (game.boss) {
     const b = game.boss
     label(
@@ -1006,7 +1215,9 @@ function hud(now) {
       ? 'Pilote · ' + (game.boat.paddling ? 'Duo' : 'Radeau')
       : seat === 1
         ? 'Rame au joystick'
-        : nearest(p, regions).name,
+        : outside(p)
+          ? landAt(p.x, p.z)?.name || (dist(p, cistern) < 70 ? 'La Citerne' : 'Les grands bois')
+          : nearest(p, regions).name,
   )
   const mins = Math.floor(game.time / 60),
     secs = Math.floor(game.time % 60)
@@ -1029,9 +1240,9 @@ function hud(now) {
       ':' +
       secs,
   )
-  $('#life').style.width = p.hp + '%'
+  $('#life').style.width = (100 * p.hp) / stamina(game) + '%'
   $('#joystick').classList.toggle('running', p.hustle > 0.42 && p.speed > 6.1)
-  label('#hp', p.hp + ' PV  ·  Souche ' + game.hp)
+  label('#hp', Math.ceil(p.hp) + ' PV' + (outside(p) ? '  ·  Rosée ' + game.saga.dew.length : '  ·  Souche ' + game.hp))
   for (const k of ['wood', 'fiber', 'grain']) label('#' + k, game.bag[k])
   const [text, dest] = destination(),
     d = dist(p, dest)
@@ -1048,8 +1259,11 @@ function hud(now) {
     $('#target').style.top = pos[1] + 'px'
     label('#target', Math.ceil(d) + ' H')
   }
-  const [action, verb] = interaction(game, id)
-  const key = ['handle', 'land', 'recall'].includes(action)
+  const [action, verb] = invite(game, id)
+  show('#leap', action !== 'jump' && !p.y)
+  show('#ride', canRide(game) && !p.y && !game.boss && !f && action !== 'cut')
+  $('#ride').classList.toggle('on', !!p.ride)
+  const key = action === 'kindle' || action === 'camp' ? (action === 'camp' ? 'road' : 'light') : action === 'sluice' ? 'valve' : action === 'bound' ? 'thorn' : action === 'awaken' || action === 'descend' ? 'heart' : ['handle', 'land', 'recall'].includes(action)
     ? 'boat'
     : ['basin', 'reflect'].includes(action)
       ? 'mirror'
@@ -1068,18 +1282,33 @@ function hud(now) {
   }
   if (p.hp < previousHp) {
     $('#hurt').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480 })
-    playTone(98)
+    navigator.vibrate?.(35)
   }
   previousHp = p.hp
   if (p.down) toast('Retour dans ' + Math.ceil(p.down) + ' s', 80)
   if (now > toastTime) show('#toast', false)
   show('#tutorial', now < helpEnd && !game.boss)
+  chapters(now, p)
 }
 function loop(now) {
   requestAnimationFrame(loop)
   let dt = Math.min(0.1, (now - lastFrame) / 1000)
   lastFrame = now
-  if (!playing || (dialog && !game.duo)) return
+  if (document.hidden) return
+  if (!view) return
+  if (!playing) {
+    if (scene && !connecting) titleFrame(dt, now)
+    return
+  }
+  if (dialog && !game.duo) {
+    listen(dt)
+    return
+  }
+  if (telling && !game.duo) {
+    draw(dt)
+    listen(dt)
+    return
+  }
   if (photo && !game.duo) {
     draw(0)
     return
@@ -1106,9 +1335,59 @@ function loop(now) {
     send(id ? { type: 'input', data: move } : { type: 'state', game })
     sentAt = now
   }
-  score(now)
+  follow(move, dt, now)
   draw(dt)
-  if (!photo) hud(now)
+  listen(dt)
+  if (!photo && !telling) hud(now)
 }
-menu()
-requestAnimationFrame(loop)
+// Studio logo, real loading, then the first touch opens the sound and the garden.
+boot({
+  async load(progress) {
+    view = await makeView($('#world'), progress)
+    view.onSound = (name, ...a) => audio.call(name, ...a)
+    await drawChart((k) => progress(0.88 + k * 0.03))
+    audio.prepare()
+    await progress(0.92)
+    await view.prepare(createGame())
+  },
+  touched() {
+    enableAudio()
+    menu()
+    requestAnimationFrame(loop)
+  },
+  failed(err) {
+    console.error(err)
+    panel(
+      'error',
+      'Affichage 3D',
+      android
+        ? '<p>Le jeu nécessite WebGL 2. Vérifie que le composant Android System WebView et Chrome sont à jour.</p>'
+        : '<p>Le jeu nécessite WebGL 2. Essaie un navigateur récent avec l’accélération graphique activée.</p>',
+    )
+  },
+})
+if (/[?&#]essai/.test(location.href))
+  window.essai = {
+    get game() {
+      return game
+    },
+    set game(g) {
+      game = restoreGame(g) || g
+    },
+    get view() {
+      return view
+    },
+    get yaw() {
+      return yaw
+    },
+    set yaw(v) {
+      yaw = v
+    },
+    set pitch(v) {
+      pitch = v
+    },
+    command,
+    save,
+    destination,
+    audio,
+  }

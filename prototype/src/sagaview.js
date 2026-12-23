@@ -172,7 +172,7 @@ function bars(scene) {
     b.u.wide.value = w
   }
 }
-export function makeSagaView(scene, fx, shake) {
+export function makeSagaView(scene, fx, shake, sound = () => {}) {
   const signs = new Signs(scene),
     bar = bars(scene)
   /* ---- hunters ---- */
@@ -298,7 +298,8 @@ export function makeSagaView(scene, fx, shake) {
     return { v, g, wheel, jet, open: 0 }
   })
 
-  const state = { shakes: 0, wave: null, thornT: -9, burst: null, freed: null, armed: 0, ended: null, hits: new Map(), swell: 0 }
+  const felt = new Set()
+  const state = { shakes: 0, open: false, wave: null, thornT: -9, burst: null, freed: null, armed: 0, ended: null, hits: new Map(), swell: 0 }
   function hunters(g, p, clock, dt) {
     const live = new Set()
     let k = 0
@@ -317,10 +318,13 @@ export function makeSagaView(scene, fx, shake) {
       if (e.hp < v.hp - 0.5) {
         const y = floor(e.x, e.z)
         fx.hit(e.x, y + 0.8, e.z)
+        sound('hit', { x: e.x, z: e.z })
         shake(0.16)
         v.show = 5
       }
       v.hp = e.hp
+      if (e.s === 'wind' && v.s !== 'wind') sound('wind', { x: e.x, z: e.z, kind: v.kind })
+      v.s = e.s
       v.show = max(0, (v.show || 0) - dt)
       Object.assign(v.last, { id: e.id, x: e.x, z: e.z, angle: e.angle, spider: e.spider, cool: 9 })
       if (e.s === 'rise' && Math.random() < dt * 20) fx.step(e.x, e.z, floor(e.x, e.z), 'soil', 2)
@@ -338,6 +342,7 @@ export function makeSagaView(scene, fx, shake) {
         v.gone = 0.001
         if (dist(v.last, p) < 60 && v.hp < 60) {
           fx.burst(v.last.x, v.y + 0.5, v.last.z)
+          sound('kill', { x: v.last.x, z: v.last.z })
           shake(0.22)
         } else v.gone = 1
       }
@@ -381,6 +386,7 @@ export function makeSagaView(scene, fx, shake) {
       if (s.freed[i] && !state.freed[i]) {
         state.wave = { x: l.heart.x, z: l.heart.z, t: 0, land: i }
         shake(0.9)
+        sound('wave')
         fx.burst(l.heart.x, floor(l.heart.x, l.heart.z) + 1.5, l.heart.z, 60)
       }
       state.freed[i] = s.freed[i]
@@ -389,6 +395,7 @@ export function makeSagaView(scene, fx, shake) {
     if (s.ended && !state.ended) {
       state.wave = { x: cistern.x, z: cistern.z, t: 0, land: 8 }
       shake(1)
+      sound('wave')
     }
     state.ended = s.ended
     const w = state.wave
@@ -448,6 +455,7 @@ export function makeSagaView(scene, fx, shake) {
         if (state.hits.has(f.kind + f.land)) {
           fx.hit(f.x + sin(a) * f.girth, floor(f.x, f.z) + 1.4, f.z + cos(a) * f.girth)
           shake(0.24)
+          sound('hit', { x: p.x, z: p.z, rate: 0.85 })
         }
       }
       state.hits.set(f.kind + f.land, f.hp)
@@ -495,14 +503,23 @@ export function makeSagaView(scene, fx, shake) {
             }
           }
         }
-        if (h.t > 0 && !h.felt && (h.k === 'spot' || h.k === 'line' || h.k === 'ring')) {
-          h.felt = true
+        const mark = h.k + h.x.toFixed(1) + h.z.toFixed(1)
+        if (h.t < 0) felt.delete(mark)
+        else if (!felt.has(mark) && h.k !== 'arm') {
+          felt.add(mark)
+          sound(h.k === 'ring' ? 'ring' : 'spike', { x: h.x, z: h.z })
           const d = hypot(h.x - p.x, h.z - p.z)
           shake(0.42 * (1 - sat(d / 26)))
           if (h.k === 'ring') fx.dustRing(h.x, h.z, 2.6)
         }
       }
-    } else state.hits.clear()
+      if (f.open > 0 && !state.open) sound('open', { x: f.x, z: f.z })
+      state.open = f.open > 0
+    } else {
+      state.hits.clear()
+      felt.clear()
+      state.open = false
+    }
     /* ---- roots ---- */
     let k = 0
     if (!f && !s.freed[land.id])
@@ -518,6 +535,7 @@ export function makeSagaView(scene, fx, shake) {
           m.userData.hit = 1
           fx.hit(r.x + (p.x - r.x) * 0.5, floor(r.x, r.z) + 1.1, r.z + (p.z - r.z) * 0.5)
           shake(0.2)
+          sound(hp > 0 ? 'root' : 'snap', { x: r.x, z: r.z })
           if (hp <= 0) {
             fx.burst(r.x, floor(r.x, r.z) + 0.8, r.z, 46)
             shake(0.6)
@@ -547,6 +565,7 @@ export function makeSagaView(scene, fx, shake) {
       const b = state.burst
       if (!b.t) {
         fx.dustRing(b.x, b.z, 3)
+        sound('spike', { x: b.x, z: b.z })
         shake(0.35 * (1 - sat(hypot(b.x - p.x, b.z - p.z) / 20)))
       }
       b.t += dt
