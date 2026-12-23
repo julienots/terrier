@@ -28,12 +28,28 @@ import {
   isNear,
   isNight,
   nearest,
-  interaction,
   canBuild,
   plans,
   move,
   lake,
+  soak,
 } from './world.js'
+import {
+  newSaga,
+  mergeSaga,
+  advanceSaga,
+  targets,
+  strike,
+  power,
+  stamina,
+  canRide,
+  outside,
+  invite,
+  useSaga,
+  travel,
+  refuge,
+  fell,
+} from './saga.js'
 function player(x) {
   return {
     x,
@@ -53,11 +69,17 @@ function player(x) {
     steps: 0,
     hustle: 0,
     reach: 0,
+    vx: 0,
+    vz: 0,
+    combo: 0,
+    ride: false,
+    calm: 0,
   }
 }
 export function createGame() {
   return {
-    version: 5,
+    version: 6,
+    saga: newSaga(),
     lights: [false, false, false, false],
     boat: {
       ...mooring,
@@ -97,8 +119,8 @@ export function createGame() {
   }
 }
 export function restoreGame(data) {
-  if (![1, 2, 3, 4, 5].includes(data?.version) || data.players?.length !== 2) return
-  const g = { ...createGame(), ...data, version: 5 }
+  if (![1, 2, 3, 4, 5, 6].includes(data?.version) || data.players?.length !== 2) return
+  const g = { ...createGame(), ...data, version: 6, saga: mergeSaga(data.saga) }
   // Keep the old note and home, even when upgrading an existing garden.
   g.players = g.players.map((p) => ({ ...player(p.x), ...p }))
   unplug(g)
@@ -183,29 +205,48 @@ function damage(g, e, v) {
   if (e.hp <= 0) {
     g.enemies.splice(g.enemies.indexOf(e), 1)
     g.bag.grain++
+    fell(g, e)
   }
+}
+function land(g, target, v) {
+  if (target.girth) strike(g, target, v)
+  else damage(g, target, v)
 }
 function shoot(g, p, target, v) {
   g.bag.grain--
   g.arrows.push({ x: p.x, z: p.z, tx: target.x, tz: target.z, t: 0.24, high: p.high })
-  damage(g, target, v)
+  land(g, target, v)
 }
 export function act(g, id, what) {
   const p = g.players[id]
   if (!p || (id && !g.duo) || p.down > 0 || typeof what !== 'string') return
   if (g.boat.crew.includes(id) && (what === 'jump' || what === 'dodge')) return
   if (what === 'attack') {
-    if (p.cool > 0 || g.button.held.includes(id)) return
+    if (p.cool > 0 || g.button.held.includes(id) || p.ride) return
+    // Three linked cuts. The last one lands harder and throws small foes back.
+    p.combo = p.calmHit > 0 ? ((p.combo || 0) + 1) % 3 : 0
+    p.calmHit = 0.95
     p.cool = 0.45
     p.hit = 0.32
-    const e = g.boss || nearest(p, g.enemies)
+    const far = outside(p)
+    const gap = (o) => dist(p, o) - (o.girth || 0)
+    let e = g.boss || nearest(p, g.enemies)
+    if (far) for (const o of targets(g)) if (!e || gap(o) < gap(e)) e = o
     if (g.boss && protectedByShell(g.boss)) return
-    if (e && isNear(p, e, 2.85) && !(e.kind === 'hornet' && e.y > 1.4)) {
+    const might = power(g),
+      finish = far && p.combo === 2 ? 1.7 : 1
+    if (e && gap(e) <= 2.85 && !(e.kind === 'hornet' && e.y > 1.4)) {
       aim(p, e)
-      damage(g, e, g.notes.length === 7 ? 24 : 12)
-    } else if (e && isNear(p, e, 16) && g.bag.grain) {
+      land(g, e, (g.notes.length === 7 ? 24 : 12) * might * finish)
+      if (e.wild && e.hp > 0) {
+        const a = p.angle,
+          k = finish > 1 ? 1.7 : 0.45
+        move(e, Math.sin(a) * k, Math.cos(a) * k)
+        if (finish > 1 || e.kind === 'imp') Object.assign(e, { s: 'stun', t: finish > 1 ? 0.75 : 0.3 })
+      }
+    } else if (e && gap(e) <= 16 && g.bag.grain && !(e.girth && e.root === undefined && !e.open && e.sealed)) {
       aim(p, e)
-      shoot(g, p, e, 16)
+      shoot(g, p, e, 16 * might)
     }
   } else if (what === 'dodge' && p.dash === 0 && !g.button.held.includes(id)) {
     if (
@@ -221,9 +262,11 @@ export function act(g, id, what) {
     p.inv = 0.45
   } else if (what === 'jump' && !g.button.held.includes(id)) {
     if (p.y === 0) {
-      const launch = g.built.heart && isSpring(p)
-      p.vy = launch ? 16.5 : 6.6
-      p.glide = !!launch
+      const launch = isSpring(p) && (g.built.heart || outside(p))
+      p.vy = launch ? 16.5 : g.saga.freed[4] ? 9.4 : 6.6
+      p.glide = !!launch && !!g.built.heart
+      if (p.ride && !launch) p.vy = 8.6
+      if (launch) p.ride = false
       p.riding =
         !!launch && g.plot.ribbon && !g.plot.clip && !isNight(g) && isNear(p, launchFlower, 1.66)
       if (p.riding) aim(p, clip)
@@ -276,11 +319,19 @@ export function act(g, id, what) {
     resizeGuardian(g)
     aim(p, g.boss)
     notify(g, 'Esquive trois piqués, puis tourne le miroir !', 220)
+  } else if (what === 'ride') {
+    if (p.ride) p.ride = false
+    else if (canRide(g) && !p.y && !g.button.held.includes(id) && !g.boat.crew.includes(id) && !g.boss && !g.saga.fight && !soak(p.x, p.z)) {
+      p.ride = true
+      p.dash = 0
+    }
+  } else if (what.startsWith('travel:')) {
+    travel(g, id, Number(what.slice(7)))
   } else if (what === 'ping') {
     g.ping = { x: p.x, z: p.z, t: 12, id }
     notify(g, (id ? 'Brume' : 'Sureau') + ' t’appelle', 660)
   } else if (what === 'use') {
-    const [key, , k] = interaction(g, id)
+    const [key, , k] = invite(g, id)
     if (
       [
         'gather',
@@ -293,9 +344,12 @@ export function act(g, id, what) {
         'valve',
         'note',
         'carry',
+        'kindle',
+        'sluice',
       ].includes(key)
     )
       p.reach = 0.46
+    useSaga(g, id, key, k)
     if (key === 'light') {
       g.lights[k] = true
       g.bag.grain += 6
@@ -314,6 +368,8 @@ export function act(g, id, what) {
         z: door.z + 0.72,
         angle: Math.PI,
         speed: 0,
+        vx: 0,
+        vz: 0,
         hustle: 0,
         dash: 0,
       })
@@ -504,10 +560,11 @@ function dawn(g) {
 }
 function resetDay(g) {
   g.players.forEach((p) => {
-    p.hp = 100
+    p.hp = stamina(g)
     p.down = 0
   })
-  g.enemies = []
+  g.quiet = false
+  g.enemies = g.enemies.filter((e) => e.wild)
   g.wave = 0
   g.time = 0
   g.day++
@@ -521,11 +578,11 @@ export function tick(g, inputs, dt) {
   for (const key in g.taken) if ((g.taken[key] -= dt) <= 0) delete g.taken[key]
   navigate(g, inputs, dt)
   for (const [id, p] of players.entries()) {
-    for (const k of ['cool', 'dash', 'inv', 'hit', 'down', 'reach']) p[k] = Math.max(0, p[k] - dt)
+    for (const k of ['cool', 'dash', 'inv', 'hit', 'down', 'reach', 'calmHit']) p[k] = Math.max(0, (p[k] || 0) - dt)
     if (!p.hp) {
       p.hustle = 0
       p.speed = 0
-      if (p.down === 0) Object.assign(p, player(door.x + id), { z: door.z + 1, inv: 3 })
+      if (p.down === 0) Object.assign(p, player(door.x + id), { z: door.z + 1, inv: 3 }, refuge(g, p), { hp: stamina(g) })
       continue
     }
     if (g.boat.crew.includes(id)) continue
@@ -543,7 +600,10 @@ export function tick(g, inputs, dt) {
     if (mag > 0.05 && p.hit < 0.15) p.angle = Math.atan2(dx, dz)
     const oldX = p.x,
       oldZ = p.z
-    const wet = lake(p.x, p.z) < 8
+    const depth = soak(p.x, p.z),
+      swim = depth > 0.92 && !p.y,
+      wet = depth > 0 && !p.y
+    if (swim || g.button.held.includes(id)) p.ride = false
     const sprint = input.run === true && mag > 0.72 && !hauling && !wet && !p.glide && p.hit === 0
     p.hustle += clamp((sprint ? 1 : 0) - p.hustle, -dt * 6, dt * 4)
     const speed = p.glide
@@ -554,11 +614,28 @@ export function tick(g, inputs, dt) {
         ? carriers.length === 2
           ? 4
           : 2.1
-        : wet
-          ? 2.4
-          : 5.7 + p.hustle * 3.6
-    if (p.dash > 0.63) move(p, Math.sin(p.angle) * dt * 13, Math.cos(p.angle) * dt * 13)
-    else move(p, (dx * dt * speed) / Math.max(1, mag), (dz * dt * speed) / Math.max(1, mag))
+        : p.ride
+          ? 9.5 + p.hustle * 7
+          : swim
+            ? g.saga.freed[2]
+              ? 6.4
+              : 3.4
+            : wet
+              ? g.saga.freed[2]
+                ? 4.6
+                : 2.4
+              : 5.7 + p.hustle * (g.saga.freed[6] ? 5.6 : 3.6)
+    // A little inertia: the fox leans into a start and slides out of a stop.
+    const grip = 1 - Math.exp(-dt * (p.ride ? 5 : p.glide ? 7 : p.y ? 7 : swim ? 5 : mag > 0.05 ? 15 : 20))
+    p.vx = (p.vx || 0) + ((dx * speed) / Math.max(1, mag) - (p.vx || 0)) * grip
+    p.vz = (p.vz || 0) + ((dz * speed) / Math.max(1, mag) - (p.vz || 0)) * grip
+    if (mag < 0.05 && Math.hypot(p.vx, p.vz) < 0.06) p.vx = p.vz = 0
+    if (p.dash > 0.63 && !p.ride) {
+      p.vx = Math.sin(p.angle) * 13
+      p.vz = Math.cos(p.angle) * 13
+    }
+    move(p, p.vx * dt, p.vz * dt)
+    p.swim = swim
     if (hauling && carriers.length === 2 && dist(p, players[1 - id]) > 2.8) {
       p.x = oldX
       p.z = oldZ
@@ -604,6 +681,7 @@ export function tick(g, inputs, dt) {
     }
   }
   g.arrows = g.arrows.filter((a) => (a.t -= dt) > 0)
+  advanceSaga(g, players, dt)
   if (!isNight(g)) return
   if (g.boss) {
     const event = advanceGuardian(g, players, dt)
@@ -612,17 +690,27 @@ export function tick(g, inputs, dt) {
     else if (g.time >= 960 || players.every((p) => !p.hp) || g.boss.absent >= 6) endHunt(g, false)
     return
   }
+  // Nobody near the stump at nightfall: the night stays quiet and the siege waits.
+  if (!g.wave && !g.quiet && players.every((p) => Math.hypot(p.x, p.z) > 98)) g.quiet = true
+  if (g.quiet) {
+    if (g.time >= 960) {
+      resetDay(g)
+      notify(g, 'Jour ' + g.day + '  ·  Le jardin s’éveille', 659)
+    }
+    return
+  }
   if (g.wave < totalWaves(g) && g.time >= 720 + 21 * g.wave) wave(g)
   g.shot = Math.max(0, g.shot - dt)
   if (g.built.turret && g.bag.grain && g.shot === 0) {
     const from = { x: -0.55, z: 2.8, high: true }
-    const e = nearest(from, g.enemies)
+    const e = nearest(from, g.enemies, (v) => !v.wild)
     if (e && isNear(from, e, 10)) {
       shoot(g, from, e, 14)
       g.shot = 2
     }
   }
   for (const e of g.enemies) {
+    if (e.wild) continue
     e.cool -= dt
     e.flash = Math.max(e.flash - dt, 0)
     const p = nearest(e, players, (v) => v.hp > 0 && !v.inv)
@@ -647,5 +735,5 @@ export function tick(g, inputs, dt) {
       else g.hp = Math.max(0, g.hp - val)
     }
   }
-  if (!g.hp || g.time >= 960 || (g.wave === totalWaves(g) && !g.enemies.length)) dawn(g)
+  if (!g.hp || g.time >= 960 || (g.wave === totalWaves(g) && !g.enemies.some((e) => !e.wild))) dawn(g)
 }

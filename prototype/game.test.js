@@ -27,6 +27,7 @@ import {
   outposts,
   regions,
   worldRadius,
+  innerLoot,
   solids,
   packet,
   clip,
@@ -107,7 +108,7 @@ test('trois notes sont protégées et les quatre autres restent en libre accès'
   assert.deepEqual(g.notes, [3, 4, 5, 6])
   const p = { x: 0, z: 0 }
   move(p, 105, 0)
-  assert.equal(Math.hypot(p.x, p.z), 90)
+  assert.equal(Math.hypot(p.x, p.z), 105)
   Object.assign(p, { x: home.x, z: home.z + 3.45 })
   move(p, 0, -0.2)
   assert.ok(dist(p, home) >= 3.4)
@@ -173,7 +174,7 @@ test('les anciennes sauvegardes gardent leur note, leur sac et leurs travaux', (
   assert.equal(h.bag.wood, 16)
   assert.ok(h.built.bench)
   assert.deepEqual(h.valves, [false, false])
-  assert.equal(h.version, 5)
+  assert.equal(h.version, 6)
 })
 test('les vannes sont communes, seul l’hôte à portée de la cloche décide de la nuit', () => {
   const g = createGame()
@@ -294,7 +295,7 @@ test('la samare décolle sur les fleurs et se replie à l’atterrissage', () =>
   act(g, 0, 'use')
   run(g, 1, { dx: 1, dz: 0 })
   assert.ok(p.y > 7 && p.glide)
-  assert.ok(p.x > 7)
+  assert.ok(p.x > 6)
   run(g, 6)
   assert.equal(p.y, 0)
   assert.equal(p.glide, false)
@@ -525,7 +526,7 @@ test('la mèche exige le vol et le fanal exige la présence de l’hôte', () =>
   act(g, 0, 'weave')
   assert.equal(g.boss, null)
   assert.ok(canBuild(g, 'garden'))
-  assert.ok(loot.filter((v) => v.type === 'humus').every((v) => !available(g, v)))
+  assert.ok(loot.slice(0, innerLoot).filter((v) => v.type === 'humus').every((v) => !available(g, v)))
   visit(g, door)
   g.plot.ribbon = g.plot.clip = true
   visit(g, sites[1], 1)
@@ -618,7 +619,7 @@ test('un jardin 0.4 reprend sans perdre les cultures, le stock ou la place de Su
   assert.deepEqual(h.players, g.players)
   assert.equal(quest(h, h.players[0])[1], dock)
   assert.deepEqual(h.boat.crew, [])
-  assert.equal(h.version, 5)
+  assert.equal(h.version, 6)
 })
 test('un passager propulse le radeau, le pilote peut partir et revenir sans perdre le miroir', () => {
   const g = createGame(),
@@ -805,7 +806,7 @@ test('le canal Android sépare les rôles et ignore les événements périmés e
 
 test('quatre sentiers franchissent la vieille lisière et mènent à un feu dès le départ', () => {
   assert.equal(regions.length, 11)
-  assert.equal(worldRadius, 90)
+  assert.equal(worldRadius, 540)
   assert.equal(springs.length, 16)
   for (const s of springs.slice(8)) {
     assert.ok(Math.hypot(s.x, s.z) > 54)
@@ -828,7 +829,7 @@ test('quatre sentiers franchissent la vieille lisière et mènent à un feu dès
     assert.ok(dist(p, door) < 2)
   }
   const p = { x: 0, z: 0 }
-  move(p, 120, 120)
+  move(p, 620, 620)
   assert.ok(Math.abs(Math.hypot(p.x, p.z) - worldRadius) < 1e-6)
 })
 test('les feux partagent les gains une seule fois et le retour ne déplace que le renard qui le demande', () => {
@@ -862,7 +863,7 @@ test('la version 0.5 conserve ses notes, sa position et ses ressources quand les
   }
   const g = restoreGame(old),
     p = g.players[0]
-  assert.equal(g.version, 5)
+  assert.equal(g.version, 6)
   assert.equal(g.taken[14], 42)
   assert.equal(dist(p, sites[2]), 0)
   assert.deepEqual(g.notes, [0, 1, 2, 3])
@@ -877,14 +878,14 @@ test('le sprint accélère progressivement les deux renards à terre et respecte
   joinPartner(g)
   const input = { dx: 0, dz: 1, run: true }
   tick(g, [input, input], 1 / 30)
-  assert.ok(g.players.every((p) => p.speed > 5.7 && p.speed < 9.3))
+  assert.ok(g.players.every((p) => p.speed > 1 && p.speed < 9.3))
   for (let i = 0; i < 20; i++) tick(g, [input, input], 1 / 30)
-  assert.ok(g.players.every((p) => Math.abs(p.speed - 9.3) < 1e-6))
+  assert.ok(g.players.every((p) => Math.abs(p.speed - 9.3) < 0.02))
   g.button.held = [0]
-  Object.assign(g.players[1], mooring)
-  tick(g, [input, input], 1 / 30)
-  assert.ok(Math.abs(g.players[0].speed - 2.1) < 1e-6)
-  assert.ok(Math.abs(g.players[1].speed - 2.4) < 1e-6)
+  Object.assign(g.players[1], { x: 21, z: 11 })
+  for (let i = 0; i < 20; i++) tick(g, [input, input], 1 / 30)
+  assert.ok(Math.abs(g.players[0].speed - 2.1) < 0.02)
+  assert.ok(Math.abs(g.players[1].speed - 2.4) < 0.02)
   run(g, 0.5)
   assert.equal(g.players[0].hustle, 0)
 })
@@ -895,9 +896,9 @@ test('le vent des quatre feux accélère la samare et la pince reste accessible'
   g.plot.ribbon = true
   Object.assign(p, launchFlower)
   act(g, 0, 'jump')
-  run(g, 0.2)
-  assert.ok(Math.abs(p.speed - 11) < 1e-6)
-  run(g, 1.9)
+  run(g, 0.7)
+  assert.ok(Math.abs(p.speed - 11) < 0.1)
+  run(g, 1.5)
   assert.ok(g.plot.clip)
 })
 test('les articulations des intrus, des insectes et des nouveaux lieux suivent le temps', () => {

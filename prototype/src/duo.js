@@ -84,9 +84,23 @@ function safe(value, depth = 0) {
     (key) => /^\w{1,32}$/.test(key) && key !== '__proto__' && safe(value[key], depth + 1),
   )
 }
+const flags = (list, n) => Array.isArray(list) && list.length === n && list.every((v) => typeof v === 'boolean')
+function validSaga(s) {
+  return (
+    !!s &&
+    flags(s.camps, 9) &&
+    flags(s.freed, 8) &&
+    Array.isArray(s.roots) &&
+    s.roots.length === 8 &&
+    s.roots.every((r) => Array.isArray(r) && r.length === 3 && r.every(Number.isFinite)) &&
+    Array.isArray(s.dew) &&
+    s.dew.every((i) => Number.isInteger(i) && i >= 0 && i < 64) &&
+    (!s.fight || (Array.isArray(s.fight.hz) && Number.isFinite(s.fight.hp)))
+  )
+}
 export function validState(g) {
   return (
-    g?.version === 5 &&
+    g?.version === 6 &&
     g.duo === true &&
     g.players?.length === 2 &&
     g.players.every((p) =>
@@ -98,6 +112,7 @@ export function validState(g) {
     Array.isArray(g.lights) &&
     g.lights.length === 4 &&
     g.lights.every((v) => typeof v === 'boolean') &&
+    validSaga(g.saga) &&
     g.boat &&
     g.plot &&
     g.bag &&

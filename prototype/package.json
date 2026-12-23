@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node game.test.js",
+    "test": "node --test game.test.js saga.test.js",
     "build": "node build.js"
   },
   "dependencies": {
